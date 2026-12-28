@@ -1,0 +1,12 @@
+# Native build trees and local Visual Studio state
+/build/
+/cpp/build/
+.vs/
+
+# Stereo frame sequences and video produced in the working directory
+/output_L_*.png
+/output_R_*.png
+/cpp/output_L_*.png
+/cpp/output_R_*.png
+/sbs.mp4
+/cpp/sbs.mp4
