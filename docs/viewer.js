@@ -68,7 +68,7 @@ function controllerAxis(sources, component) {
 }
 
 export function createViewer(canvas, renderer, {
-  getState, onXRStatus, onXRSelect, onXRAxis, onXRRotate, onXRSqueeze, onError
+  getState, onXRStatus, onXRSelect, onXRAxis, onXRRotate, onXRSqueeze, onError, onViewChange
 }) {
   const { gl } = renderer;
   let yaw = 0, pitch = initialPitch, distance = initialDistance;
@@ -116,18 +116,25 @@ export function createViewer(canvas, renderer, {
     pitch = initialPitch;
     distance = initialDistance;
     anchor = null;
+    onViewChange?.();
     requestRender();
   }
 
   function zoomBy(factor) {
     distance = clamp(distance * factor, 2.8, 10);
+    onViewChange?.();
     requestRender();
   }
 
   function orbit(dx, dy) {
     yaw -= dx;
     pitch = clamp(pitch + dy, -1.4, 1.4);
+    onViewChange?.();
     requestRender();
+  }
+
+  function getTransform() {
+    return orbitTransform(yaw, pitch, distance);
   }
 
   const pointers = new Map();
@@ -297,5 +304,5 @@ export function createViewer(canvas, renderer, {
   navigator.xr?.addEventListener('devicechange', detectXR);
   detectXR();
   requestRender();
-  return { enterVR, resetView, zoomBy, requestRender };
+  return { enterVR, resetView, zoomBy, requestRender, getTransform };
 }

@@ -1,0 +1,238 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="440" viewBox="0 0 960 440" role="img" aria-labelledby="scheme-title scheme-desc">
+  <title id="scheme-title">4D ray-tracing geometry: ray-hypersphere intersection, hyperplane slice, and projection</title>
+  <desc id="scheme-desc">Three-panel technical diagram of smallpt4D. Panel 1 shows exact ray-hypersphere intersection in R4 within the 2D plane spanned by ray r(t) = o + t d and center c, with perpendicular offset p, discriminant Delta = R squared minus norm(p) squared, hit distances t minus and t plus, outward normal n, tangent hyperplane, and reflected ray. Panel 2 shows the camera hyperplane H intersecting a hypersphere below H to form a 2-sphere S2 of radius r = sqrt(R squared minus d_w squared), reflecting a ray upward out of H toward an off-axis emitter above H with |d_w| greater than R. Panel 3 summarizes the WebGL/WebXR viewer pipeline: SO(4) embedding B, world W offset, bounded 4D path tracing, and Reinhard tone-mapped projection.</desc>
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#141822"/>
+      <stop offset="100%" stop-color="#10131b"/>
+    </linearGradient>
+    <linearGradient id="cardGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1a1f2c"/>
+      <stop offset="100%" stop-color="#161a24"/>
+    </linearGradient>
+    <radialGradient id="sphereGrad" cx="35%" cy="30%" r="72%">
+      <stop offset="0%" stop-color="#bfb2f2" stop-opacity="0.38"/>
+      <stop offset="65%" stop-color="#6b5c9f" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#352d52" stop-opacity="0.16"/>
+    </radialGradient>
+    <radialGradient id="sliceGrad" cx="40%" cy="30%" r="70%">
+      <stop offset="0%" stop-color="#8be6d8" stop-opacity="0.42"/>
+      <stop offset="100%" stop-color="#2c6f69" stop-opacity="0.22"/>
+    </radialGradient>
+    <radialGradient id="emitterGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#ffcb80" stop-opacity="0.85"/>
+      <stop offset="45%" stop-color="#ff9f43" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#ff9f43" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="sheetGrad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#1f3b43" stop-opacity="0.65"/>
+      <stop offset="50%" stop-color="#284c56" stop-opacity="0.82"/>
+      <stop offset="100%" stop-color="#1d353d" stop-opacity="0.65"/>
+    </linearGradient>
+    <marker id="arrowTeal" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0 1 L7 4 L0 7 Z" fill="#71e3d2"/>
+    </marker>
+    <marker id="arrowLav" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0 1 L7 4 L0 7 Z" fill="#c7b5ff"/>
+    </marker>
+    <marker id="arrowAmber" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0 1 L7 4 L0 7 Z" fill="#ffb862"/>
+    </marker>
+    <marker id="arrowMuted" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0 0.8 L6 3.5 L0 6.2 Z" fill="#8b96ad"/>
+    </marker>
+    <style>
+      .sans { font-family: "Inter", "Segoe UI", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif; }
+      .mono { font-family: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Consolas, Menlo, monospace; }
+      .title { font-size: 19px; font-weight: 640; fill: #f1f4fa; letter-spacing: -0.02em; }
+      .subtitle { font-size: 12px; fill: #98a4ba; }
+      .panel-title { font-size: 13px; font-weight: 630; fill: #e8ecf6; letter-spacing: 0.01em; }
+      .panel-index { font-size: 11px; font-weight: 650; fill: #bfadfd; }
+      .lbl { font-size: 11.5px; fill: #dce2ee; }
+      .lbl-sm { font-size: 10.5px; fill: #a4b0c5; }
+      .lbl-teal { font-size: 11px; fill: #84eadb; font-weight: 560; }
+      .lbl-teal-sm { font-size: 10.5px; fill: #84eadb; }
+      .lbl-lav { font-size: 11px; fill: #d0c2ff; font-weight: 560; }
+      .lbl-lav-sm { font-size: 10.5px; fill: #d0c2ff; }
+      .lbl-amber { font-size: 11px; fill: #ffca85; font-weight: 560; }
+      .lbl-amber-sm { font-size: 10.5px; fill: #ffca85; }
+      .eq { font-size: 11px; fill: #e5eaf5; }
+      .eq-dim { font-size: 10px; fill: #9aa6bc; }
+      .foot { font-size: 10.5px; fill: #8e9ab0; }
+      .card { fill: url(#cardGrad); stroke: #31384a; stroke-width: 1; }
+      .eqbox { fill: #10141d; stroke: #293042; stroke-width: 1; }
+      .pipeline { fill: #1d2332; stroke: #384159; stroke-width: 1; }
+      .pipeline-final { fill: #18272e; stroke: #3c626b; stroke-width: 1; }
+    </style>
+  </defs>
+
+  <!-- Outer frame -->
+  <rect x="0.5" y="0.5" width="959" height="439" rx="14" fill="url(#bgGrad)" stroke="#353d50"/>
+
+  <!-- Header -->
+  <text class="sans title" x="24" y="34">4D Ray-Tracing Geometry · Intersection &amp; Hyperplane Slice</text>
+  <text class="sans subtitle" x="24" y="53">Local intersection and scattering laws in ℝ⁴ shared across C++, OpenCL, and WebGL/WebXR (Panel 3 shows the WebGL viewer)</text>
+  <line x1="24" y1="66" x2="936" y2="66" stroke="#283042" stroke-width="1"/>
+
+  <!-- ==================== PANEL 1: RAY-HYPERSPHERE INTERSECTION ==================== -->
+  <rect class="card" x="24" y="79" width="308" height="321" rx="10"/>
+  <text class="mono panel-index" x="40" y="102">01</text>
+  <text class="sans panel-title" x="62" y="102">Ray–Hypersphere Intersection</text>
+  <text class="sans lbl-sm" x="40" y="119">2D slice spanned by ray r(t) = o + t d and center c</text>
+
+  <!-- Hypersphere circle: c=(214,210), R=72 -->
+  <circle cx="214" cy="210" r="72" fill="url(#sphereGrad)" stroke="#b8a5f4" stroke-width="1.6"/>
+  <text class="sans lbl-lav-sm" x="242" y="156">S³(c, R)</text>
+
+  <!-- Right-angle marker at closest approach (214, 246) -->
+  <path d="M214 236 h10 v10" fill="none" stroke="#8b96ad" stroke-width="1"/>
+
+  <!-- delta = c - o dashed line -->
+  <line x1="64" y1="246" x2="214" y2="210" stroke="#7d8aa3" stroke-width="1.2" stroke-dasharray="4 3"/>
+  <text class="mono lbl-sm" x="122" y="218">δ = c−o</text>
+
+  <!-- Radius R to exit hit t+ (276.35, 246) -->
+  <line x1="214" y1="210" x2="276.35" y2="246" stroke="#b8a5f4" stroke-width="1.2" stroke-dasharray="3 3"/>
+  <text class="mono lbl-lav" x="248" y="224">R</text>
+
+  <!-- Perpendicular offset p from closest point (214,246) to c (214,210) -->
+  <line x1="214" y1="246" x2="214" y2="210" stroke="#ffca85" stroke-width="1.8"/>
+  <text class="mono lbl-amber" x="220" y="232">p</text>
+
+  <!-- Tangent hyperplane segment at entry hit (151.65, 246), tangent dir (0.5, 0.866) -->
+  <line x1="128" y1="205" x2="175" y2="287" stroke="#9aa6bc" stroke-width="1.1" stroke-dasharray="4 3"/>
+  <text class="mono lbl-sm" x="163" y="295">TₓS³</text>
+
+  <!-- Primary ray: o=(64,246) -> t_-=(151.65,246) -> t_+=(276.35,246) -> beyond -->
+  <line x1="64" y1="246" x2="147" y2="246" stroke="#71e3d2" stroke-width="2.4" marker-end="url(#arrowTeal)"/>
+  <line x1="151.65" y1="246" x2="276.35" y2="246" stroke="#71e3d2" stroke-width="1.6" stroke-dasharray="4 3" stroke-opacity="0.72"/>
+  <line x1="276.35" y1="246" x2="313" y2="246" stroke="#71e3d2" stroke-width="1.2" stroke-opacity="0.5" marker-end="url(#arrowTeal)"/>
+
+  <!-- b brace under ray from 64 to 214 -->
+  <path d="M64 256 v5 h150 v-5" fill="none" stroke="#6d7b93" stroke-width="1"/>
+  <text class="mono lbl-sm" x="135" y="274" text-anchor="middle">b = δ·d</text>
+
+  <!-- Outward normal n at (151.65, 246) along (-0.866, 0.5) length 52 -->
+  <line x1="151.65" y1="246" x2="106.6" y2="272" stroke="#c7b5ff" stroke-width="2" marker-end="url(#arrowLav)"/>
+  <text class="mono lbl-lav" x="92" y="278" text-anchor="end">n</text>
+
+  <!-- Reflected ray d_r at (151.65, 246) along (-0.5, 0.866) length 52 -->
+  <line x1="151.65" y1="246" x2="125.65" y2="291" stroke="#ffb862" stroke-width="2" marker-end="url(#arrowAmber)"/>
+  <text class="mono lbl-amber" x="115" y="298" text-anchor="end">dᵣ</text>
+
+  <!-- Key points -->
+  <circle cx="64" cy="246" r="4.5" fill="#71e3d2" stroke="#eafffc" stroke-width="1.4"/>
+  <text class="mono lbl-teal" x="56" y="236" text-anchor="end">o</text>
+  <circle cx="214" cy="210" r="3.5" fill="#d0c2ff"/>
+  <text class="mono lbl-lav" x="214" y="200" text-anchor="middle">c</text>
+  <circle cx="151.65" cy="246" r="4" fill="#ffffff" stroke="#2c2440" stroke-width="1.3"/>
+  <text class="mono lbl" x="155" y="237" text-anchor="start">t−</text>
+  <circle cx="276.35" cy="246" r="3.5" fill="#a9f0e4" stroke="#1e2a30" stroke-width="1.2"/>
+  <text class="mono lbl" x="279" y="237" text-anchor="start">t+</text>
+
+  <!-- Equation box 1 -->
+  <rect class="eqbox" x="38" y="314" width="280" height="72" rx="7"/>
+  <text class="mono eq" x="50" y="335">δ = c − o,   b = δ·d,   p = δ − b d</text>
+  <text class="mono eq" x="50" y="354">Δ = R² − ‖p‖²,   t± = b ± √Δ  (Δ &gt; 0)</text>
+  <text class="mono eq-dim" x="50" y="373">n = (r(t) − c) / R,  pick least t &gt; ε</text>
+
+  <!-- ==================== PANEL 2: HYPERPLANE SLICE H ∩ S³ ==================== -->
+  <rect class="card" x="348" y="79" width="300" height="321" rx="10"/>
+  <text class="mono panel-index" x="364" y="102">02</text>
+  <text class="sans panel-title" x="386" y="102">Hyperplane Slice  H ∩ S³</text>
+  <text class="sans lbl-sm" x="364" y="119">Camera 3-flat H intersects or misses hyperspheres</text>
+
+  <!-- Vertical w_cam axis indicator -->
+  <line x1="376" y1="292" x2="376" y2="146" stroke="#8b96ad" stroke-width="1.3" marker-end="url(#arrowMuted)"/>
+  <text class="mono lbl-sm" x="383" y="150">w<tspan dy="2" font-size="8.5">cam</tspan></text>
+  <text class="mono lbl-sm" x="367" y="294" text-anchor="end">−w</text>
+
+  <!-- Sliced hypersphere BELOW H: c1=(452, 248), R1=50; H at y=218 => d_w = -30, r = sqrt(50^2 - 30^2) = 40.0 exact! -->
+  <circle cx="452" cy="248" r="50" fill="url(#sphereGrad)" stroke="#b8a5f4" stroke-width="1.4" stroke-dasharray="4 3"/>
+
+  <!-- Horizontal camera 3-flat H edge-on sheet around y=218 -->
+  <polygon points="366,232 400,204 630,204 596,232" fill="url(#sheetGrad)" stroke="#537882" stroke-width="1.1"/>
+  <line x1="383" y1="218" x2="613" y2="218" stroke="#71e3d2" stroke-width="1.3" stroke-opacity="0.72" stroke-dasharray="5 3"/>
+  <text class="mono lbl-teal" x="615" y="198" text-anchor="end">H : w<tspan dy="2" font-size="8.5">cam</tspan><tspan dy="-2"> = 0</tspan></text>
+
+  <!-- 2-sphere S2 cross-section seated on H: exact chord r = 40.0 (from x=412 to x=492) -->
+  <ellipse cx="452" cy="218" rx="40" ry="11.5" fill="url(#sliceGrad)" stroke="#7be7d7" stroke-width="1.7"/>
+  <line x1="412" y1="218" x2="492" y2="218" stroke="#c8fff5" stroke-width="1.8"/>
+
+  <!-- Pythagoras triangle inside sliced sphere (c1 below H: d_w = -30, R = 50, r = 40) -->
+  <line x1="452" y1="248" x2="452" y2="218" stroke="#ffca85" stroke-width="1.6"/>
+  <line x1="452" y1="248" x2="492" y2="218" stroke="#d0c2ff" stroke-width="1.3" stroke-dasharray="3 2"/>
+  <path d="M452 225 h7 v-7" fill="none" stroke="#ffca85" stroke-width="1"/>
+  <circle cx="452" cy="248" r="3" fill="#d0c2ff"/>
+  <text class="mono lbl-lav" x="452" y="263" text-anchor="middle">c₁</text>
+  <text class="mono lbl-amber" x="446" y="236" text-anchor="end">d<tspan dy="2" font-size="8.5">w</tspan></text>
+  <text class="mono lbl-lav" x="476" y="241">R</text>
+  <text class="mono lbl-teal" x="469" y="213" text-anchor="middle">r</text>
+  <text class="sans lbl-teal-sm" x="404" y="299">|d<tspan dy="2" font-size="8.5">w</tspan><tspan dy="-2">| &lt; R → 2-sphere in H</tspan></text>
+
+  <!-- Off-axis emitter ABOVE H: c2=(554, 152), R2=18 => d_w = +66 > 18 (completely outside H) -->
+  <circle cx="554" cy="152" r="36" fill="url(#emitterGlow)"/>
+  <circle cx="554" cy="152" r="18" fill="#ffc97a" stroke="#fff1cc" stroke-width="1.6"/>
+  <text class="sans lbl-amber" x="554" y="182" text-anchor="middle">Emitter</text>
+  <text class="mono lbl-sm" x="554" y="195" text-anchor="middle">|d<tspan dy="2" font-size="8.5">w</tspan><tspan dy="-2">| &gt; R</tspan></text>
+
+  <!-- Outward normal hint n (n_w > 0 since c1 is below H) & reflected ray going UPWARD to emitter -->
+  <line x1="470" y1="218" x2="470" y2="180" stroke="#c7b5ff" stroke-width="1.5" stroke-dasharray="3 2" marker-end="url(#arrowLav)"/>
+  <text class="mono lbl-lav" x="463" y="177" text-anchor="end">n<tspan dy="2" font-size="8.5">w</tspan><tspan dy="-2"> &gt; 0</tspan></text>
+  <line x1="470" y1="218" x2="537" y2="165" stroke="#ffb862" stroke-width="2" marker-end="url(#arrowAmber)"/>
+  <circle cx="470" cy="218" r="3.4" fill="#fff" stroke="#1f3138" stroke-width="1.2"/>
+  <text class="sans lbl-amber-sm" x="502" y="178" text-anchor="end">2nd ray</text>
+
+  <!-- World W offset arrow tilted 18° (baseline ZW tilt π/10) relative to w_cam -->
+  <line x1="600" y1="274" x2="611.7" y2="237.9" stroke="#b8a5f4" stroke-width="1.3" marker-end="url(#arrowLav)"/>
+  <text class="mono lbl-lav-sm" x="598" y="287" text-anchor="middle">ΔW (world W)</text>
+
+  <!-- Equation box 2 -->
+  <rect class="eqbox" x="362" y="314" width="272" height="72" rx="7"/>
+  <text class="mono eq" x="374" y="335">H = { o₄ + span(b₀, b₁, b₂) }</text>
+  <text class="mono eq" x="374" y="354">d<tspan dy="2" font-size="8.5">w</tspan><tspan dy="-2"> = (c − o₄)·b₃,   b₃ ⊥ H</tspan></text>
+  <text class="mono eq-dim" x="374" y="373">S² radius r = √(R² − d<tspan dy="2" font-size="8">w</tspan><tspan dy="-2">²),  |d</tspan><tspan dy="2" font-size="8">w</tspan><tspan dy="-2">| &lt; R</tspan></text>
+
+  <!-- ==================== PANEL 3: WEBGL/WEBXR VIEWER PIPELINE ==================== -->
+  <rect class="card" x="664" y="79" width="272" height="321" rx="10"/>
+  <text class="mono panel-index" x="680" y="102">03</text>
+  <text class="sans panel-title" x="702" y="102">WebGL/WebXR Viewer</text>
+  <text class="sans lbl-sm" x="680" y="119">Embedding &amp; tone-mapped 2D projection</text>
+
+  <!-- Pipeline Step 1 -->
+  <rect class="pipeline" x="680" y="133" width="240" height="38" rx="7"/>
+  <text class="sans lbl" x="693" y="150" font-weight="600">Camera / Stereo Eye (ℝ³)</text>
+  <text class="mono lbl-sm" x="693" y="164">eye e₃, pixel ray d₃ (L / R in VR)</text>
+
+  <!-- Down arrow -->
+  <line x1="800" y1="171" x2="800" y2="184" stroke="#8b96ad" stroke-width="1.4" marker-end="url(#arrowMuted)"/>
+
+  <!-- Pipeline Step 2 -->
+  <rect class="pipeline" x="680" y="185" width="240" height="38" rx="7"/>
+  <text class="sans lbl-lav" x="693" y="202">SO(4) Rotation + W Offset</text>
+  <text class="mono lbl-sm" x="693" y="216">o₄ = B(e₃,0) + ΔW e<tspan dy="2" font-size="8.5">w</tspan><tspan dy="-2">, d₄ = B(d₃,0)</tspan></text>
+
+  <!-- Down arrow -->
+  <line x1="800" y1="223" x2="800" y2="236" stroke="#8b96ad" stroke-width="1.4" marker-end="url(#arrowMuted)"/>
+
+  <!-- Pipeline Step 3 -->
+  <rect class="pipeline" x="680" y="237" width="240" height="38" rx="7"/>
+  <text class="sans lbl-teal" x="693" y="254">4D Path Tracing (depth ≤ N)</text>
+  <text class="mono lbl-sm" x="693" y="268">mirror · glass · S³ diffuse</text>
+
+  <!-- Down arrow -->
+  <line x1="800" y1="275" x2="800" y2="288" stroke="#8b96ad" stroke-width="1.4" marker-end="url(#arrowMuted)"/>
+
+  <!-- Pipeline Step 4 -->
+  <rect class="pipeline-final" x="680" y="289" width="240" height="17" rx="5"/>
+  <text class="mono lbl-teal-sm" x="800" y="301" text-anchor="middle">Reinhard L/(1+L) → γ = 1/2.2</text>
+
+  <!-- Equation box 3 -->
+  <rect class="eqbox" x="678" y="314" width="244" height="72" rx="7"/>
+  <text class="mono eq" x="690" y="335">B = R<tspan dy="2" font-size="8.5">aw</tspan><tspan dy="-2">(θ) R</tspan><tspan dy="2" font-size="8.5">zw</tspan><tspan dy="-2">(π/10) ∈ SO(4)</tspan></text>
+  <text class="mono eq" x="690" y="354">d<tspan dy="2" font-size="8.5">r</tspan><tspan dy="-2"> = d − 2(d·n)n   (a ∈ {x,y,z})</tspan></text>
+  <text class="mono eq-dim" x="690" y="373">exit η = 1.5 ⇒ θ<tspan dy="2" font-size="8">c</tspan><tspan dy="-2"> = arcsin(1/1.5) ≈ 41.8°</tspan></text>
+
+  <!-- Footer -->
+  <text class="sans foot" x="24" y="422">Companion to demo/4d-ray-path.svg. Primary rays stay in H; secondary rays leave H via n. C++ uses Gram–Schmidt, R = 10⁵ walls, Russian roulette, and clamp + γ.</text>
+</svg>

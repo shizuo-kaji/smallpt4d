@@ -75,19 +75,29 @@
           <div class="light-row"><label for="light"><ui-icon name="light"></ui-icon><span data-i18n="orangeLight">橙色の光源</span></label><input type="checkbox" id="light" role="switch" checked></div>
         </section>
         <section>
-          <div class="control-heading"><h2><label for="w" data-i18n="cameraW">カメラの W 移動量</label></h2><output id="w-value" for="w">0.00</output></div>
+          <div class="control-heading"><h2><label for="w" data-i18n="cameraW">カメラの W 移動量</label></h2><output id="w-value" for="w" aria-live="off">0.00</output></div>
           <input type="range" id="w" min="-1.5" max="1.5" step="0.01" value="0">
           <div class="range-ends" aria-hidden="true"><span>−1.50</span><span>0</span><span>+1.50</span></div>
+          <div class="mini-actions">
+            <button type="button" class="chip-button" id="sweep-w" aria-pressed="false" data-i18n="sweepWStart">W を往復</button>
+            <button type="button" class="chip-button" id="reset-w" data-i18n="resetZero">0 に戻す</button>
+          </div>
         </section>
         <section>
-          <div class="control-heading"><h2><label for="angle" data-i18n="rotation">カメラの4次元回転</label></h2><output id="angle-value" for="angle">0°</output></div>
+          <div class="control-heading"><h2><label for="angle" data-i18n="rotation">カメラの4次元回転</label></h2><output id="angle-value" for="angle" aria-live="off">0°</output></div>
           <div class="planes" role="group" aria-label="4次元の回転平面" data-i18n-label="rotationPlane">
             <button data-plane="xw" aria-pressed="true">XW</button>
             <button data-plane="yw" aria-pressed="false">YW</button>
             <button data-plane="zw" aria-pressed="false">ZW</button>
           </div>
-          <input type="range" id="angle" min="-180" max="180" step="1" value="0" aria-label="4次元の回転角度" data-i18n-label="rotationAngle">
+          <input type="range" id="angle" min="-180" max="180" step="0.5" value="0" aria-label="4次元の回転角度" data-i18n-label="rotationAngle">
           <div class="range-ends" aria-hidden="true"><span>−180°</span><span>0°</span><span>+180°</span></div>
+          <div class="mini-actions">
+            <button type="button" class="chip-button" id="sweep-angle" aria-pressed="false" data-i18n="sweepAngleStart">回転再生</button>
+            <button type="button" class="chip-button" data-angle="0" data-i18n="resetAngle">0°</button>
+            <button type="button" class="chip-button" data-angle="45" data-i18n="anglePreset45">45°</button>
+            <button type="button" class="chip-button" data-angle="90" data-i18n="anglePreset90">90°</button>
+          </div>
         </section>
       </aside>
 
@@ -99,6 +109,78 @@
         <button id="compare-light" type="button">光源を消す</button>
       </section>
     </div>
+
+    <section class="notes-section panel" aria-labelledby="slice-heading">
+      <div class="notes-header">
+        <h2 id="slice-heading" data-i18n="sliceSectionHeading">断面と数理モデル</h2>
+        <p data-i18n="sliceSectionIntro">カメラの3次元超平面 H が現在のシーンの超球とどう交差するかを、光軸 d_f と超平面法線 d_w の2次元断面で示します。</p>
+      </div>
+      <div class="notes-visuals">
+        <figure class="slice-card">
+          <div class="slice-frame">
+            <canvas id="slice-canvas" role="img" aria-label="カメラ超平面 H と各超球の (d_f, d_w) 平面への直交射影図。" data-i18n-label="sliceCanvasLabel"></canvas>
+          </div>
+          <div class="slice-legend">
+            <span><i class="swatch swatch-chord"></i><span data-i18n="sliceLegendChord">H 上の断面半径 r = √(R² − d_w²)</span></span>
+            <span><i class="swatch swatch-emitter"></i><span data-i18n="sliceLegendEmitter">橙色の光源（破線は H の外）</span></span>
+            <span><i class="swatch swatch-miss"></i><span data-i18n="sliceLegendMiss">|d_w| ≥ R（一次光線から不可視）</span></span>
+          </div>
+          <figcaption id="slice-readout" class="slice-readout"></figcaption>
+        </figure>
+        <figure class="scheme-card">
+          <div class="scheme-frame">
+            <a href="./assets/scheme.svg" target="_blank" rel="noopener noreferrer">
+              <img src="./assets/scheme.svg" width="960" height="440" loading="lazy" decoding="async" data-i18n-alt="schemeAlt" alt="4次元空間でのレイと超球の交差、カメラ超平面 H による2次元球面 S² 断面、および WebGL/WebXR ビューアの埋め込み・投影処理を示す3パネルの模式図。">
+            </a>
+          </div>
+          <figcaption data-i18n="schemeCaption">4次元レイトレーシングにおけるレイと超球の交差、超平面断面 H ∩ S³、および WebGL/WebXR ビューアでの SO(4) 埋め込みと投影の模式図。</figcaption>
+        </figure>
+      </div>
+
+      <h3 class="math-subheading" data-i18n="mathHeading">4次元レイ交差と光学の定式化</h3>
+      <div class="math-grid">
+        <article class="math-card">
+          <h4 data-i18n="mathRayTitle">1. レイと超球の交差</h4>
+          <div class="equation">
+            <code><b>δ</b> = <b>c</b> − <b>o</b>, &nbsp;<i>b</i> = <b>δ</b>·<b>d</b>, &nbsp;<b>p</b> = <b>δ</b> − <i>b</i><b>d</b></code>
+            <code>Δ = <i>R</i>² − ‖<b>p</b>‖², &nbsp;<i>t</i><sub>±</sub> = <i>b</i> ± √Δ &nbsp;(Δ &gt; 0)</code>
+            <code><b>n</b> = (<b>r</b>(<i>t</i>) − <b>c</b>) / <i>R</i> &nbsp;(least <i>t</i> &gt; ε)</code>
+          </div>
+          <p data-i18n="mathRayNote">r(t) = o + t d（‖d‖ = 1）と中心 c・半径 R の超球 S³(c, R) の交差は、2次元の (d, δ) 平面に閉じているため3次元と同一の式で解けます。WebGL では数値安定な垂直成分 p を使い、ε より大きい最小の正の t を採用します。</p>
+        </article>
+        <article class="math-card">
+          <h4 data-i18n="mathSliceTitle">2. 超平面断面とカメラ埋め込み</h4>
+          <div class="equation">
+            <code><b>o</b><sub>4</sub> = <i>B</i>(<b>e</b><sub>3</sub>, 0)<sup>⊤</sup> + Δ<i>W</i><b>e</b><sub>w</sub>, &nbsp;<b>d</b><sub>4</sub> = <i>B</i>(<b>d</b><sub>3</sub>, 0)<sup>⊤</sup></code>
+            <code><i>d</i><sub>w</sub> = (<b>c</b> − <b>o</b><sub>4</sub>)·<b>b</b><sub>3</sub>, &nbsp;<b>b</b><sub>3</sub> ⊥ <i>H</i></code>
+            <code>|<i>d</i><sub>w</sub>| &lt; <i>R</i> &nbsp;⇒&nbsp; <i>S</i>² &nbsp;with&nbsp; <i>r</i> = √(<i>R</i>² − <i>d</i><sub>w</sub>²)</code>
+          </div>
+          <p data-i18n="mathSliceNote">既定の ZW 傾き π/10 と選択した回転平面（XW / YW / ZW）の回転を合成した B ∈ SO(4) が、3次元カメラ座標を ℝ⁴ へ等長に埋め込みます。ΔW はワールド W 座標の平行移動です。超球 S³(c, R) が H と半径 r &gt; 0 の2次元球面 S² で交わる条件は |d_w| &lt; R です（|d_w| = R は1点接触）。</p>
+        </article>
+        <article class="math-card">
+          <h4 data-i18n="mathPlaneTitle">3. 一般の4次元超平面との交差</h4>
+          <div class="equation">
+            <code>Π = { <b>x</b> ∈ ℝ⁴ : <b>n</b><sub>Π</sub>·(<b>x</b> − <b>p</b><sub>0</sub>) = 0 }</code>
+            <code><i>t</i> = <b>n</b><sub>Π</sub>·(<b>p</b><sub>0</sub> − <b>o</b>) / (<b>n</b><sub>Π</sub>·<b>d</b>) &nbsp;(<b>n</b><sub>Π</sub>·<b>d</b> ≠ 0)</code>
+            <code><i>T</i><sub><b>x</b></sub><i>S</i>³ = { <b>y</b> ∈ ℝ⁴ : <b>n</b>·(<b>y</b> − <b>x</b>) = 0 }</code>
+          </div>
+          <p data-i18n="mathPlaneNote">単位法線 n_Π と通過点 p₀ で定まる超平面 Π との交点は、n_Π·d ≠ 0 のとき1つの内積比で求まります（参考式）。Web ビューアの囲い壁は R = 40（C++ では R = 10⁵）の巨大な超球で近似し、交点の接超平面 TₓS³ 上で反射・屈折・散乱を計算します。</p>
+        </article>
+        <article class="math-card">
+          <h4 data-i18n="mathOpticsTitle">4. 反射・屈折・S³ 上の拡散散乱</h4>
+          <div class="equation">
+            <code><b>d</b><sub>r</sub> = <b>d</b> − 2(<b>d</b>·<b>n</b>)<b>n</b></code>
+            <code><b>d</b><sub>t</sub> = η<b>d</b> + (η cos θ<sub>i</sub> − √(1 − η² sin²θ<sub>i</sub>))<b>n</b><sub>ℓ</sub>, &nbsp;<b>d</b>·<b>n</b><sub>ℓ</sub> &lt; 0</code>
+            <code><i>F</i>(θ) = <i>R</i><sub>0</sub> + (1 − <i>R</i><sub>0</sub>)(1 − cos θ)⁵, &nbsp;<i>R</i><sub>0</sub> = 0.04</code>
+          </div>
+          <p data-i18n="mathOpticsNote">ガラスは入射時 η = 1/1.5、出射時 η = 1.5 を用い、出射時の臨界角は θ_c = arcsin(1/1.5) ≈ 41.8° です。n_ℓ はレイ d と逆向き（d·n_ℓ &lt; 0）に揃えた法線です。フレネル反射率は Schlick 近似（R₀ = 0.04）を入射時は入射角、出射時は透過角で評価します。拡散光線は単位3次元球面 S³ 上に一様抽出し、必要なら反転して入射側（d_new·n_ℓ ≥ 0 の半球）へ揃えます。</p>
+        </article>
+      </div>
+    </section>
+
+    <footer class="page-footer">
+      <p data-i18n="footerAttribution">smallpt4D — Shizuo Kaji（Kevin Beason の smallpt に基づく）。交差・反射・屈折・拡散散乱の法則は C++・OpenCL・WebGL/WebXR で共通です。</p>
+    </footer>
     <noscript><p lang="ja">このアプリを利用するには JavaScript を有効にしてください。</p><p lang="en">Enable JavaScript to use the ray tracer.</p></noscript>
   </main>
   <dialog id="guide-dialog" aria-labelledby="dialog-title">

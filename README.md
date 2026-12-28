@@ -1,8 +1,7 @@
 # smallpt4D
 
-## Web app
-
-[WebXR Viewer](https://shizuo-kaji.github.io/smallpt4d/)
+> **Interactive Web Demo:** [https://shizuo-kaji.github.io/smallpt4d/](https://shizuo-kaji.github.io/smallpt4d/)
+> Zero-build ES2022 WebGL/WebXR 4D path tracer with bilingual (English / 日本語) interface, live hyperplane cross-section plot, smooth ΔW / 4D rotation sweep controls, and mathematical notes.
 
 Trace light through mirrors and glass in four-dimensional space. Try the scenes on a desktop or phone, or use a WebXR headset to see a separately traced view for each eye.
 
@@ -20,6 +19,12 @@ Each eye is a point in 4D space, and its film is a 2D rectangle. Together they s
 
 **Try it in Mirror.** Restore the home view with the crosshair, turn on **Orange emitter**, and set **Bounce limit per path** to **0**. Raise it to **1**. The orange spot that appears in the center of the mirror is the reflection of the hidden light.
 
+## Intersection and hyperplane slice geometry
+
+![Three-panel technical diagram illustrating 4D ray-hypersphere intersection, camera hyperplane slicing H intersect S3, and the SO(4) embedding and projection pipeline.](assets/scheme.svg)
+
+A ray $\mathbf{r}(t) = \mathbf{o} + t\mathbf{d}$ ($\|\mathbf{d}\|=1$) and a hypersphere center $\mathbf{c} \in \mathbb{R}^4$ span a 2D affine plane, so intersection obeys the same quadratic form as in 3D: with $\boldsymbol{\delta} = \mathbf{c} - \mathbf{o}$, $b = \boldsymbol{\delta}\cdot\mathbf{d}$, and perpendicular offset $\mathbf{p} = \boldsymbol{\delta} - b\mathbf{d}$, hits occur at $t_\pm = b \pm \sqrt{R^2 - \|\mathbf{p}\|^2}$ when $R^2 - \|\mathbf{p}\|^2 > 0$. In the web viewer, an orthogonal matrix $B \in \mathrm{SO}(4)$ (composing the baseline tilt $\pi/10$ in $ZW$ with the active $XW/YW/ZW$ rotation) embeds the camera frame into $\mathbb{R}^4$ with normal $\mathbf{b}_3 \perp H$. A hypersphere $S^3(\mathbf{c}, R)$ intersects the primary-ray 3-flat $H$ in a 2-sphere $S^2$ of radius $r = \sqrt{R^2 - d_w^2} > 0$ iff $|d_w| = |(\mathbf{c} - \mathbf{o}_4)\cdot\mathbf{b}_3| < R$ (tangency at $|d_w| = R$).
+
 ## Scenes and controls
 
 | Scene | Try this | What to look for |
@@ -31,7 +36,7 @@ Each eye is a point in 4D space, and its film is a 2D rectangle. Together they s
 | 24-cell | Set the bounce limit to 0 and rotate from 0° to 45° in the ZW plane. | Each vertex carries a hypersphere. The rotation brings the orange one directly into view. |
 | Critical angle | From inside the glass, move the camera's W offset from 0 to −0.30. | The center ray crosses the critical angle and the orange reflection dims. |
 
-- **Desktop and mobile.** Drag to orbit, scroll or pinch to zoom, and select the crosshair to restore the home view. With the viewport focused, use the left and right arrow keys to move along W and the space bar to toggle the emitter.
+- **Desktop and mobile.** Drag to orbit, scroll or pinch to zoom, and select the crosshair to restore the home view. Use the sweep buttons to animate ΔW or 4D rotation continuously, or jump directly to `0°`, `45°`, and `90°`. With the viewport focused, use the left and right arrow keys to move along W and the space bar to toggle the emitter.
 - **WebXR.** Select **Enter VR**. Move the thumbstick horizontally to travel along W or vertically to rotate in 4D. The trigger toggles the emitter. The left grip changes the rotation plane and the right grip changes the scene.
 
 ## Offline renderer and demos
@@ -41,3 +46,5 @@ Each eye is a point in 4D space, and its film is a 2D rectangle. Together they s
 - The [WebGL regression test](tests/transport.html) checks rendered pixels for the mirror, glass, mirror relay, 24-cell, and critical-angle scenes. From the repository root, run `python3 -m http.server 8001 --bind 127.0.0.1`, then [open the test](http://127.0.0.1:8001/tests/transport.html).
 
 Written by Shizuo Kaji. Based on Kevin Beason’s *smallpt: Global Illumination in 99 Lines of C++*. [MIT License](LICENCE)
+
+*Note: AI coding assistants were used to help prepare the geometric scheme SVG, web viewer UI refinements, and documentation updates; all mathematical formulas and code changes were reviewed against the source renderers.*
