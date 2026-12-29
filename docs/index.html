@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#101117">
-  <meta name="description" content="4次元空間を進む光の反射・屈折・散乱を両眼で観察する WebXR パストレーサー。">
+  <meta name="theme-color" content="#0f1016">
+  <meta name="description" content="4次元空間を進む光の反射・屈折・散乱をインタラクティブに観察する WebGL / WebXR パストレーサー。">
   <title data-i18n="pageTitle">4D レイトレーサー · smallpt4D</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="./style.css">
@@ -13,136 +13,267 @@
 <body>
   <header class="topbar">
     <div class="bar-inner">
-      <div class="identity"><ui-icon name="mark"></ui-icon><span>smallpt<span class="brand-dimension">4D</span></span></div>
+      <div class="identity">
+        <ui-icon name="mark"></ui-icon>
+        <span>smallpt<span class="brand-dimension">4D</span></span>
+      </div>
+
+      <div class="mode-switch" role="group" aria-label="表示モード" data-i18n-label="modeSwitch">
+        <button type="button" data-mode-btn="explore" aria-pressed="true">
+          <ui-icon name="explore"></ui-icon>
+          <span data-i18n="modeExplore">観察</span>
+        </button>
+        <button type="button" data-mode-btn="explain" aria-pressed="false">
+          <ui-icon name="explain"></ui-icon>
+          <span data-i18n="modeExplain">しくみ</span>
+        </button>
+      </div>
+
       <nav aria-label="ナビゲーション" data-i18n-label="navigation">
+        <button class="vr-button" id="vr" type="button">
+          <ui-icon name="headset"></ui-icon>
+          <span id="vr-label">VR</span>
+        </button>
         <div class="language-switch" role="group" aria-label="表示言語" data-i18n-label="language">
-          <button type="button" data-language="ja" lang="ja" aria-pressed="true">日本語</button>
-          <button type="button" data-language="en" lang="en" aria-pressed="false">English</button>
+          <button type="button" data-language="ja" lang="ja" aria-pressed="true">JP</button>
+          <button type="button" data-language="en" lang="en" aria-pressed="false">EN</button>
         </div>
-        <button id="help" class="text-button" aria-label="操作ガイド" title="操作ガイド" data-i18n-tooltip="help"><ui-icon name="help"></ui-icon><span data-i18n="help">操作ガイド</span></button>
-        <span class="nav-rule"></span>
-        <a class="text-button" href="https://github.com/shizuo-kaji/smallpt4d" target="_blank" rel="noopener noreferrer" aria-label="GitHub" title="GitHub"><span>GitHub</span><ui-icon name="external"></ui-icon></a>
+        <button id="help" class="text-button" type="button" aria-label="ガイド" title="ガイド" data-i18n-tooltip="help">
+          <ui-icon name="help"></ui-icon>
+          <span class="nav-label" data-i18n="help">ガイド</span>
+        </button>
+        <a class="text-button" href="https://github.com/shizuo-kaji/smallpt4d" target="_blank" rel="noopener noreferrer" aria-label="GitHub" title="GitHub">
+          <ui-icon name="external"></ui-icon>
+        </a>
       </nav>
     </div>
   </header>
-  <main>
-    <div class="masthead">
-      <div>
-        <h1 data-i18n="heading">4D レイトレーサー</h1>
-        <p data-i18n="introduction">鏡とガラスを通して、4次元空間を進む光を観察する。</p>
+
+  <main id="app-main" data-mode="explore">
+    <section class="explain-header panel" aria-labelledby="explain-heading">
+      <div class="explain-top">
+        <div>
+          <h1 id="explain-heading" data-i18n="explainHeading">なぜ反射すると4次元目が見えるのか？</h1>
+          <p data-i18n="explainIntro">左の2次元断面図 (d_f, d_w) で実際の4次元光線を追跡しています。ステップを押すか、図を上下にドラッグして ΔW を動かしてみてください。</p>
+        </div>
+        <div class="step-strip" role="group" aria-label="原理説明のステップ" data-i18n-label="explainStepsLabel">
+          <button type="button" class="step-btn" data-step="1" aria-pressed="true" data-i18n="step1Btn">1. 断面だけ (反射 0)</button>
+          <button type="button" class="step-btn" data-step="2" aria-pressed="false" data-i18n="step2Btn">2. 鏡で覗く (反射 1)</button>
+          <button type="button" class="step-btn" data-step="3" aria-pressed="false" data-i18n="step3Btn">3. ガラス屈折 (反射 2)</button>
+          <button type="button" class="step-btn" data-step="4" aria-pressed="false" data-i18n="step4Btn">4. 4D 回転で直視</button>
+        </div>
       </div>
-      <button class="vr-button" id="vr"><ui-icon name="headset"></ui-icon><span id="vr-label">VR で見る</span></button>
-    </div>
+      <div class="step-callout">
+        <strong id="step-title">一次光線は3次元超平面 H の中に閉じ込められている</strong>
+        <p id="step-body">反射 0 回のとき、カメラからの光線はすべて水平線 H (w_cam = 0) の上しか進めません。橙色の光源は H の外にあるため、左の図でも右の映像でも全く見えません。</p>
+      </div>
+    </section>
+
     <div class="workspace">
+      <section class="slice-pane panel" aria-labelledby="slice-pane-title">
+        <div class="slice-pane-head">
+          <h2 id="slice-pane-title" data-i18n="slicePaneTitle">ライブ 4D 光線・断面図 (d_f, d_w)</h2>
+          <span class="slice-drag-hint" data-i18n="sliceDragHint">上下ドラッグで ΔW を操作</span>
+        </div>
+        <div class="slice-frame">
+          <canvas id="slice-canvas" role="img" aria-label="カメラ超平面 H と各超球および4次元追跡光線の (d_f, d_w) 平面への射影図。" data-i18n-label="sliceCanvasLabel"></canvas>
+        </div>
+        <div class="slice-legend">
+          <span><i class="swatch swatch-primary"></i><span data-i18n="sliceLegendPrimary">一次光線 (H 上)</span></span>
+          <span><i class="swatch swatch-normal"></i><span data-i18n="sliceLegendNormal">4D 法線 n</span></span>
+          <span><i class="swatch swatch-secondary"></i><span data-i18n="sliceLegendSecondary">反射・屈折光線 (W へ)</span></span>
+          <span><i class="swatch swatch-emitter"></i><span data-i18n="sliceLegendEmitter">橙色の光源（破線は H 外）</span></span>
+        </div>
+        <p id="slice-readout" class="slice-readout"></p>
+
+        <div class="workbench-controls">
+          <div class="wb-row">
+            <span class="wb-label" data-i18n="workbenchScene">実験シーン</span>
+            <div class="wb-pills" role="group" aria-label="実験シーン" data-i18n-label="workbenchScene">
+              <button type="button" class="chip-button" data-explain-scene="mirror" aria-pressed="true">鏡面</button>
+              <button type="button" class="chip-button" data-explain-scene="glass" aria-pressed="false">ガラス</button>
+              <button type="button" class="chip-button" data-explain-scene="relay" aria-pressed="false">二段鏡</button>
+              <button type="button" class="chip-button" data-explain-scene="orbit" aria-pressed="false">4D 軌道</button>
+            </div>
+          </div>
+          <div class="wb-row">
+            <span class="wb-label" data-i18n="workbenchBounces">追跡回数</span>
+            <div class="wb-pills" role="group" aria-label="追跡回数" data-i18n-label="workbenchBounces">
+              <button type="button" class="chip-button" data-explain-bounces="0" aria-pressed="false">0</button>
+              <button type="button" class="chip-button" data-explain-bounces="1" aria-pressed="false">1</button>
+              <button type="button" class="chip-button" data-explain-bounces="2" aria-pressed="false">2</button>
+              <button type="button" class="chip-button" data-explain-bounces="5" aria-pressed="true">5</button>
+            </div>
+            <label class="wb-switch">
+              <span data-i18n="orangeLight">橙色の光源</span>
+              <input type="checkbox" id="explain-light" role="switch" checked>
+            </label>
+          </div>
+          <div class="wb-sliders">
+            <label class="wb-slider">
+              <span class="wb-slider-head"><span data-i18n="cameraW">W 位置 (ΔW)</span><output id="explain-w-value">0.00</output></span>
+              <input type="range" id="explain-w" min="-1.5" max="1.5" step="0.01" value="0">
+            </label>
+            <label class="wb-slider">
+              <span class="wb-slider-head"><span id="explain-angle-label" data-i18n="workbenchZW">ZW 回転</span><output id="explain-angle-value">0°</output></span>
+              <input type="range" id="explain-angle" min="-180" max="180" step="0.5" value="0">
+            </label>
+          </div>
+        </div>
+      </section>
+
       <section class="stage panel" aria-labelledby="scene-title">
         <div class="viewport">
           <canvas id="scene-canvas" tabindex="0" aria-label="4次元パストレーシングの映像。ドラッグで視点を回転。左右の矢印キーでカメラを W 方向に移動。" data-i18n-label="canvasLabel"></canvas>
           <div class="scene-heading">
-            <span class="view-label"><i></i><span data-i18n="pathTracing">4次元パストレーシング</span></span>
-            <h2 id="scene-title">鏡面</h2>
+            <span class="view-label"><i></i><span data-i18n="pathTracing">4D PATH TRACING</span></span>
+            <h2 id="scene-title">4次元の死角鏡</h2>
           </div>
           <div class="camera-tools" role="group" aria-label="視点の操作" data-i18n-label="viewControls">
-            <button class="icon-button" id="zoom-in" aria-label="拡大" title="拡大" data-i18n-tooltip="zoomIn"><ui-icon name="plus"></ui-icon></button>
-            <button class="icon-button" id="zoom-out" aria-label="縮小" title="縮小" data-i18n-tooltip="zoomOut"><ui-icon name="minus"></ui-icon></button>
-            <span></span>
-            <button class="icon-button" id="camera-reset" aria-label="基準視点に戻す" title="基準視点に戻す" data-i18n-tooltip="resetView"><ui-icon name="focus"></ui-icon></button>
+            <button class="icon-button" id="toggle-play" type="button" aria-label="アニメーションを一時停止" title="アニメーションを一時停止">
+              <ui-icon name="pause"></ui-icon>
+            </button>
+            <span class="tool-sep" id="play-sep"></span>
+            <button class="icon-button" id="zoom-in" type="button" aria-label="拡大" title="拡大" data-i18n-tooltip="zoomIn"><ui-icon name="plus"></ui-icon></button>
+            <button class="icon-button" id="zoom-out" type="button" aria-label="縮小" title="縮小" data-i18n-tooltip="zoomOut"><ui-icon name="minus"></ui-icon></button>
+            <span class="tool-sep"></span>
+            <button class="icon-button" id="camera-reset" type="button" aria-label="基準視点に戻す" title="基準視点に戻す" data-i18n-tooltip="resetView"><ui-icon name="focus"></ui-icon></button>
           </div>
-          <div class="scene-readout" aria-hidden="true"><span class="readout-dot"></span><span id="viewport-w">ΔW = 0.00</span></div>
+          <div class="scene-readout" aria-hidden="true">
+            <span class="readout-dot"></span>
+            <span id="viewport-w">ΔW = 0.00</span>
+            <span class="readout-sep">·</span>
+            <span id="depth-readout">最大 5 回</span>
+          </div>
           <div id="render-error" class="render-error" role="alert" hidden></div>
         </div>
+
         <div class="stage-footer">
-          <span class="gesture-tip"><ui-icon name="orbit"></ui-icon><span class="desktop-tip" data-i18n="dragHint">ドラッグで視点を回転</span><span class="touch-tip" data-i18n="swipeHint">スワイプで視点を回転</span></span>
-          <span class="transport-status"><i></i><span data-i18n="secondaryRays">二次光線</span><b id="depth-readout">最大 5 回</b></span>
+          <div class="stage-insight">
+            <strong id="experiment-title">3次元から消えた球が、鏡に映り続ける</strong>
+            <p id="experiment-detail">橙色と水色の球が W 軸を往復し、正面から消えます。左右の鏡は +W / −W 方向を覗くように傾いているため、隠れた軌道も映り続けます。</p>
+          </div>
+          <div class="stage-actions">
+            <button id="scene-action" class="action-button" type="button">
+              <ui-icon name="spark"></ui-icon>
+              <span>反射を切って比べる</span>
+            </button>
+            <button id="open-explain" class="ghost-button" type="button" data-i18n="openExplainLink">しくみを見る</button>
+          </div>
+        </div>
+        <div class="gesture-strip">
+          <span class="gesture-tip">
+            <ui-icon name="orbit"></ui-icon>
+            <span class="desktop-tip" data-i18n="dragHint">ドラッグで回転・ホイールで拡大</span>
+            <span class="touch-tip" data-i18n="swipeHint">スワイプで回転・ピンチで拡大</span>
+          </span>
         </div>
       </section>
 
       <aside class="controls panel" aria-label="シーンとカメラの操作" data-i18n-label="controls">
         <section>
-          <h2 data-i18n="scenes">シーン</h2>
-          <div class="presets" role="group" aria-label="シーンを選択" data-i18n-label="chooseScene">
-            <button class="preset" data-scene="mirror" aria-pressed="true"><ui-icon name="mirror"></ui-icon><span>鏡面</span></button>
-            <button class="preset" data-scene="glass" aria-pressed="false"><ui-icon name="glass"></ui-icon><span>ガラス</span></button>
-            <button class="preset" data-scene="room" aria-pressed="false"><ui-icon name="room"></ui-icon><span>光の部屋</span></button>
-            <button class="preset" data-scene="relay" aria-pressed="false"><ui-icon name="relay"></ui-icon><span>二段鏡</span></button>
-            <button class="preset" data-scene="cell24" aria-pressed="false"><ui-icon name="cell24"></ui-icon><span>正24胞体</span></button>
-            <button class="preset" data-scene="tir" aria-pressed="false"><ui-icon name="tir"></ui-icon><span>全反射</span></button>
+          <div class="group-heading"><h2 data-i18n="groupAnimated">動く 4D</h2><span class="live-pill">LIVE</span></div>
+          <div class="presets-featured" role="group" aria-label="シーンを選択" data-i18n-label="chooseScene">
+            <button class="preset featured" data-scene="orbit" type="button" aria-pressed="true">
+              <ui-icon name="orbit4d"></ui-icon>
+              <span>4D 軌道</span>
+            </button>
+            <button class="preset featured" data-scene="clifford" type="button" aria-pressed="false">
+              <ui-icon name="clifford"></ui-icon>
+              <span>4D リング</span>
+            </button>
+          </div>
+
+          <h2 class="sub-group-title" data-i18n="groupOptics">光学シーン</h2>
+          <div class="presets" role="group" aria-label="光学シーンを選択" data-i18n-label="groupOptics">
+            <button class="preset" data-scene="mirror" type="button" aria-pressed="false"><ui-icon name="mirror"></ui-icon><span>鏡面</span></button>
+            <button class="preset" data-scene="glass" type="button" aria-pressed="false"><ui-icon name="glass"></ui-icon><span>ガラス</span></button>
+            <button class="preset" data-scene="relay" type="button" aria-pressed="false"><ui-icon name="relay"></ui-icon><span>二段鏡</span></button>
+            <button class="preset" data-scene="room" type="button" aria-pressed="false"><ui-icon name="room"></ui-icon><span>光の部屋</span></button>
+            <button class="preset" data-scene="cell24" type="button" aria-pressed="false"><ui-icon name="cell24"></ui-icon><span>正24胞体</span></button>
+            <button class="preset" data-scene="tir" type="button" aria-pressed="false"><ui-icon name="tir"></ui-icon><span>全反射</span></button>
           </div>
         </section>
+
         <section>
-          <div class="control-heading"><h2><label for="bounces" data-i18n="bounces">二次光線の追跡回数</label></h2><output id="bounce-value" for="bounces">5</output></div>
-          <input type="range" id="bounces" min="0" max="6" step="1" value="5">
-          <div class="range-ends" aria-hidden="true"><span>0</span><span>6</span></div>
-          <div class="light-row"><label for="light"><ui-icon name="light"></ui-icon><span data-i18n="orangeLight">橙色の光源</span></label><input type="checkbox" id="light" role="switch" checked></div>
-        </section>
-        <section>
-          <div class="control-heading"><h2><label for="w" data-i18n="cameraW">カメラの W 移動量</label></h2><output id="w-value" for="w" aria-live="off">0.00</output></div>
+          <div class="control-heading">
+            <h2><label for="w" data-i18n="cameraW">W 位置 (ΔW)</label></h2>
+            <div class="heading-inline">
+              <output id="w-value" for="w" aria-live="off">0.00</output>
+              <button type="button" class="chip-button" id="sweep-w" aria-pressed="false" data-i18n="sweepWStart">往復</button>
+              <button type="button" class="chip-button" id="reset-w" data-i18n="resetZero">0</button>
+            </div>
+          </div>
           <input type="range" id="w" min="-1.5" max="1.5" step="0.01" value="0">
-          <div class="range-ends" aria-hidden="true"><span>−1.50</span><span>0</span><span>+1.50</span></div>
-          <div class="mini-actions">
-            <button type="button" class="chip-button" id="sweep-w" aria-pressed="false" data-i18n="sweepWStart">W を往復</button>
-            <button type="button" class="chip-button" id="reset-w" data-i18n="resetZero">0 に戻す</button>
+
+          <div class="control-heading rotation-head">
+            <h2><label for="angle" data-i18n="rotation">4次元回転</label></h2>
+            <output id="angle-value" for="angle" aria-live="off">0°</output>
           </div>
-        </section>
-        <section>
-          <div class="control-heading"><h2><label for="angle" data-i18n="rotation">カメラの4次元回転</label></h2><output id="angle-value" for="angle" aria-live="off">0°</output></div>
           <div class="planes" role="group" aria-label="4次元の回転平面" data-i18n-label="rotationPlane">
-            <button data-plane="xw" aria-pressed="true">XW</button>
-            <button data-plane="yw" aria-pressed="false">YW</button>
-            <button data-plane="zw" aria-pressed="false">ZW</button>
+            <button type="button" data-plane="xw" aria-pressed="true">XW</button>
+            <button type="button" data-plane="yw" aria-pressed="false">YW</button>
+            <button type="button" data-plane="zw" aria-pressed="false">ZW</button>
           </div>
           <input type="range" id="angle" min="-180" max="180" step="0.5" value="0" aria-label="4次元の回転角度" data-i18n-label="rotationAngle">
-          <div class="range-ends" aria-hidden="true"><span>−180°</span><span>0°</span><span>+180°</span></div>
           <div class="mini-actions">
-            <button type="button" class="chip-button" id="sweep-angle" aria-pressed="false" data-i18n="sweepAngleStart">回転再生</button>
-            <button type="button" class="chip-button" data-angle="0" data-i18n="resetAngle">0°</button>
-            <button type="button" class="chip-button" data-angle="45" data-i18n="anglePreset45">45°</button>
-            <button type="button" class="chip-button" data-angle="90" data-i18n="anglePreset90">90°</button>
+            <button type="button" class="chip-button" id="sweep-angle" aria-pressed="false" data-i18n="sweepAngleStart">回転</button>
             <button type="button" class="chip-button" id="swap-zw" aria-pressed="false" data-i18n="swapZW">Z ↔ W</button>
-            <button type="button" class="chip-button" id="compose-so4" aria-pressed="false" data-i18n="composeSO4Off">SO(4) 合成</button>
+            <button type="button" class="chip-button" data-angle="0" data-i18n="resetAngle">0°</button>
           </div>
-          <details class="experimental-row" style="margin-top: 10px;">
-            <summary style="cursor: pointer; font-size: .78rem; color: #a8b0c8;" data-i18n="vrStereoExp">実験機能: VR 法線 W 視差</summary>
-            <div class="control-heading" style="margin-top: 8px;"><label for="eye-w" style="font-size: .76rem;" data-i18n="eyeWLabel">W-IPD (左右眼の法線オフセット)</label><output id="eye-w-value" for="eye-w">0.00</output></div>
-            <input type="range" id="eye-w" min="0" max="0.20" step="0.01" value="0">
-          </details>
         </section>
-      </aside>
 
-      <section class="experiment panel" aria-labelledby="experiment-title">
-        <div class="experiment-copy">
-          <h2 id="experiment-title">鏡だけに映る光源</h2>
-          <p id="experiment-detail">基準視点で橙色の光源を消すと、鏡の中の像が消えます。カメラから直接見えない光源を、鏡からの反射光線が捉えます。</p>
-        </div>
-        <button id="compare-light" type="button">光源を消す</button>
-      </section>
+        <section>
+          <div class="control-heading">
+            <h2><label for="bounces" data-i18n="bounces">二次光線の回数</label></h2>
+            <output id="bounce-value" for="bounces">5</output>
+          </div>
+          <input type="range" id="bounces" min="0" max="6" step="1" value="5">
+          <div class="light-row">
+            <label for="light"><ui-icon name="light"></ui-icon><span data-i18n="orangeLight">橙色の光源</span></label>
+            <input type="checkbox" id="light" role="switch" checked>
+          </div>
+        </section>
+
+        <details class="advanced-drawer">
+          <summary data-i18n="advancedTitle">詳細設定 (SO(4) / VR 視差)</summary>
+          <div class="advanced-body">
+            <div class="mini-actions">
+              <button type="button" class="chip-button" data-angle="45" data-i18n="anglePreset45">45°</button>
+              <button type="button" class="chip-button" data-angle="90" data-i18n="anglePreset90">90°</button>
+              <button type="button" class="chip-button" id="compose-so4" aria-pressed="false" data-i18n="composeSO4Off">SO(4) 合成</button>
+            </div>
+            <div class="control-heading adv-slider-head">
+              <label for="eye-w" data-i18n="vrStereoExp">VR 法線 W 視差 (W-IPD)</label>
+              <output id="eye-w-value" for="eye-w">0.00</output>
+            </div>
+            <input type="range" id="eye-w" min="0" max="0.20" step="0.01" value="0">
+          </div>
+        </details>
+      </aside>
     </div>
 
-    <section class="notes-section panel" aria-labelledby="slice-heading">
-      <div class="notes-header">
-        <h2 id="slice-heading" data-i18n="sliceSectionHeading">断面と数理モデル</h2>
-        <p data-i18n="sliceSectionIntro">カメラの3次元超平面 H が現在のシーンの超球とどう交差するかを、光軸 d_f と超平面法線 d_w の2次元断面で示します。</p>
+    <section class="explain-details panel" aria-labelledby="analogy-heading">
+      <h2 id="analogy-heading" data-i18n="analogyHeading">直感でわかる 2D → 3D → 4D のアナロジー</h2>
+      <div class="analogy-grid">
+        <article class="analogy-card">
+          <h3 data-i18n="analogy2DTitle">平面の住人（2D）が 3D を覗く</h3>
+          <p data-i18n="analogy2DBody">平面に閉じ込められた人の視線は平面上しか進めません。しかし平面に対して傾いた球面の鏡があれば、反射した光線が平面の外（高さ Z 方向）へ飛び出し、上に浮かぶ電球を鏡越しに見ることができます。</p>
+        </article>
+        <article class="analogy-card highlight">
+          <h3 data-i18n="analogy4DTitle">3次元の住人（私たち）が 4D を覗く</h3>
+          <p data-i18n="analogy4DBody">同じことが1次元上で起こります。私たちの目の一次光線は3次元空間 H に閉じ込められていますが、中心が H から W 方向にずれた超球の鏡やガラスは、反射・屈折した光線を W 方向へ曲げて隠し光源の姿を届けてくれます。</p>
+        </article>
       </div>
-      <div class="notes-visuals">
-        <figure class="slice-card">
-          <div class="slice-frame">
-            <canvas id="slice-canvas" role="img" aria-label="カメラ超平面 H と各超球の (d_f, d_w) 平面への直交射影図。" data-i18n-label="sliceCanvasLabel"></canvas>
-          </div>
-          <div class="slice-legend">
-            <span><i class="swatch swatch-chord"></i><span data-i18n="sliceLegendChord">H 上の断面半径 r = √(R² − d_w²)</span></span>
-            <span><i class="swatch swatch-emitter"></i><span data-i18n="sliceLegendEmitter">橙色の光源（破線は H の外）</span></span>
-            <span><i class="swatch swatch-miss"></i><span data-i18n="sliceLegendMiss">|d_w| ≥ R（一次光線から不可視）</span></span>
-          </div>
-          <figcaption id="slice-readout" class="slice-readout"></figcaption>
-        </figure>
-        <figure class="scheme-card">
-          <div class="scheme-frame">
-            <a href="./assets/scheme.svg" target="_blank" rel="noopener noreferrer">
-              <img src="./assets/scheme.svg" width="960" height="440" loading="lazy" decoding="async" data-i18n-alt="schemeAlt" alt="4次元空間でのレイと超球の交差、カメラ超平面 H による2次元球面 S² 断面、および WebGL/WebXR ビューアの埋め込み・投影処理を示す3パネルの模式図。">
-            </a>
-          </div>
-          <figcaption data-i18n="schemeCaption">4次元レイトレーシングにおけるレイと超球の交差、超平面断面 H ∩ S³、および WebGL/WebXR ビューアでの SO(4) 埋め込みと投影の模式図。</figcaption>
-        </figure>
-      </div>
+
+      <figure class="scheme-card">
+        <div class="scheme-frame">
+          <a href="./assets/scheme.svg" target="_blank" rel="noopener noreferrer">
+            <img src="./assets/scheme.svg" width="960" height="440" loading="lazy" decoding="async" data-i18n-alt="schemeAlt" alt="4次元空間でのレイと超球の交差、カメラ超平面 H による2次元球面 S² 断面、および WebGL/WebXR ビューアの埋め込み・投影処理を示す3パネルの模式図。">
+          </a>
+        </div>
+        <figcaption data-i18n="schemeCaption">4次元レイトレーシングにおけるレイと超球の交差、超平面断面 H ∩ S³、および WebGL/WebXR ビューアでの SO(4) 埋め込みと投影の模式図。</figcaption>
+      </figure>
 
       <h3 class="math-subheading" data-i18n="mathHeading">4次元レイ交差と光学の定式化</h3>
       <div class="math-grid">
@@ -153,7 +284,7 @@
             <code>Δ = <i>R</i>² − ‖<b>p</b>‖², &nbsp;<i>t</i><sub>±</sub> = <i>b</i> ± √Δ &nbsp;(Δ &gt; 0)</code>
             <code><b>n</b> = (<b>r</b>(<i>t</i>) − <b>c</b>) / <i>R</i> &nbsp;(least <i>t</i> &gt; ε)</code>
           </div>
-          <p data-i18n="mathRayNote">r(t) = o + t d（‖d‖ = 1）と中心 c・半径 R の超球 S³(c, R) の交差は、2次元の (d, δ) 平面に閉じているため3次元と同一の式で解けます。WebGL では数値安定な垂直成分 p を使い、ε より大きい最小の正の t を採用します。</p>
+          <p data-i18n="mathRayNote">r(t) = o + t d（‖d‖ = 1）と中心 c・半径 R の超球 S³(c, R) の交差は、2次元の (d, δ) 平面に閉じているため3次元と同一の式で解けます。Web ビューアでは数値安定な垂直成分 p を使い、ガラスは t₋ ≤ ε のとき t₊ に進みますが、不透明な床・壁・鏡は内側への閉じ込めを防ぐため手前面（t₋ &gt; ε）のみ判定します。</p>
         </article>
         <article class="math-card">
           <h4 data-i18n="mathSliceTitle">2. 超平面断面とカメラ埋め込み</h4>
@@ -162,7 +293,7 @@
             <code><i>d</i><sub>w</sub> = (<b>c</b> − <b>o</b><sub>4</sub>)·<b>b</b><sub>3</sub>, &nbsp;<b>b</b><sub>3</sub> ⊥ <i>H</i></code>
             <code>|<i>d</i><sub>w</sub>| &lt; <i>R</i> &nbsp;⇒&nbsp; <i>S</i>² &nbsp;with&nbsp; <i>r</i> = √(<i>R</i>² − <i>d</i><sub>w</sub>²)</code>
           </div>
-          <p data-i18n="mathSliceNote">既定の ZW 傾き π/10 と選択した回転平面（XW / YW / ZW）の回転を合成した B ∈ SO(4) が、3次元カメラ座標を ℝ⁴ へ等長に埋め込みます。ΔW はワールド W 座標の平行移動です。超球 S³(c, R) が H と半径 r &gt; 0 の2次元球面 S² で交わる条件は |d_w| &lt; R です（|d_w| = R は1点接触）。</p>
+          <p data-i18n="mathSliceNote">既定の ZW 傾き π/10 と選択した回転平面（XW / YW / ZW）の回転を合成した B ∈ SO(4) が、3次元カメラ座標を ℝ⁴ へ等長に埋め込みます。ΔW はワールド W 座標の平行移動です。超球 S³(c, R) が H と半径 r &gt; 0 の2次元球面 S² で交わる条件は |d_w| &lt; R です。</p>
         </article>
         <article class="math-card">
           <h4 data-i18n="mathPlaneTitle">3. 一般の4次元超平面との交差</h4>
@@ -171,7 +302,7 @@
             <code><i>t</i> = <b>n</b><sub>Π</sub>·(<b>p</b><sub>0</sub> − <b>o</b>) / (<b>n</b><sub>Π</sub>·<b>d</b>) &nbsp;(<b>n</b><sub>Π</sub>·<b>d</b> ≠ 0)</code>
             <code><i>T</i><sub><b>x</b></sub><i>S</i>³ = { <b>y</b> ∈ ℝ⁴ : <b>n</b>·(<b>y</b> − <b>x</b>) = 0 }</code>
           </div>
-          <p data-i18n="mathPlaneNote">単位法線 n_Π と通過点 p₀ で定まる超平面 Π との交点は、n_Π·d ≠ 0 のとき1つの内積比で求まります（参考式）。Web ビューアの囲い壁は R = 40（C++ では R = 10⁵）の巨大な超球で近似し、交点の接超平面 TₓS³ 上で反射・屈折・散乱を計算します。</p>
+          <p data-i18n="mathPlaneNote">単位法線 n_Π と通過点 p₀ で定まる超平面 Π との交点は、n_Π·d ≠ 0 のとき1つの内積比で求まります（参考式）。Web ビューアの囲い壁は R = 40 の巨大な超球で近似し、交点の接超平面 TₓS³ 上で反射・屈折・散乱を計算します。</p>
         </article>
         <article class="math-card">
           <h4 data-i18n="mathOpticsTitle">4. 反射・屈折・S³ 上の拡散散乱</h4>
@@ -180,27 +311,37 @@
             <code><b>d</b><sub>t</sub> = η<b>d</b> + (η cos θ<sub>i</sub> − √(1 − η² sin²θ<sub>i</sub>))<b>n</b><sub>ℓ</sub>, &nbsp;<b>d</b>·<b>n</b><sub>ℓ</sub> &lt; 0</code>
             <code><i>F</i>(θ) = <i>R</i><sub>0</sub> + (1 − <i>R</i><sub>0</sub>)(1 − cos θ)⁵, &nbsp;<i>R</i><sub>0</sub> = 0.04</code>
           </div>
-          <p data-i18n="mathOpticsNote">ガラスは入射時 η = 1/1.5、出射時 η = 1.5 を用い、出射時の臨界角は θ_c = arcsin(1/1.5) ≈ 41.8° です。n_ℓ はレイ d と逆向き（d·n_ℓ &lt; 0）に揃えた法線です。フレネル反射率は Schlick 近似（R₀ = 0.04）を入射時は入射角、出射時は透過角で評価します。拡散光線は単位3次元球面 S³ 上に一様抽出し、必要なら反転して入射側（d_new·n_ℓ ≥ 0 の半球）へ揃えます。</p>
+          <p data-i18n="mathOpticsNote">ガラスは入射時 η = 1/1.5、出射時 η = 1.5 を用い、出射時の臨界角は θ_c = arcsin(1/1.5) ≈ 41.8° です。n_ℓ はレイ d と逆向き（d·n_ℓ &lt; 0）に揃えた法線です。拡散光線は単位3次元球面 S³ 上に一様抽出し、必要なら反転して入射側へ揃えます。</p>
         </article>
       </div>
     </section>
 
     <footer class="page-footer">
-      <p data-i18n="footerAttribution">smallpt4D — Shizuo Kaji（Kevin Beason の smallpt に基づく）。交差・反射・屈折・拡散散乱の法則は C++・OpenCL・WebGL/WebXR で共通です。</p>
+      <p data-i18n="footerAttribution">smallpt4D — Shizuo Kaji（Kevin Beason の smallpt に基づく）。反射・屈折・拡散散乱の法則は C++・OpenCL・WebGL/WebXR で共通です（Web ビューアでは不透明球を片面判定にして床・壁の内側での暗転を防いでいます）。</p>
     </footer>
     <noscript><p lang="ja">このアプリを利用するには JavaScript を有効にしてください。</p><p lang="en">Enable JavaScript to use the ray tracer.</p></noscript>
   </main>
+
   <dialog id="guide-dialog" aria-labelledby="dialog-title">
-    <div class="dialog-heading"><h2 id="dialog-title" data-i18n="help">操作ガイド</h2><button class="icon-button" id="dialog-close" aria-label="閉じる" title="閉じる" data-i18n-tooltip="close"><ui-icon name="close"></ui-icon></button></div>
+    <div class="dialog-heading">
+      <h2 id="dialog-title" data-i18n="help">ガイド</h2>
+      <button class="icon-button" id="dialog-close" type="button" aria-label="閉じる" title="閉じる" data-i18n-tooltip="close"><ui-icon name="close"></ui-icon></button>
+    </div>
     <p id="xr-notice" class="notice" hidden></p>
     <h3 data-i18n="opticsHeading">鏡に映る4次元目</h3>
     <p data-i18n="opticsExplanation">各眼から出た一次光線は、視点と2次元の撮像面が張る3次元空間を進みます。超球面で反射・屈折・散乱した光線は、この空間の外にある光源にも届きます。</p>
-    <p data-i18n="opticalExperiment">「鏡面」の基準視点で、橙色の光源を点灯して「二次光線の追跡回数」を 0 にします。次に 1 に上げると、1回の反射で光源に届き、鏡に橙色の像が現れます。</p>
+    <p data-i18n="opticalExperiment">「鏡面」の基準視点で、橙色の光源を点灯して「二次光線の回数」を 0 から 1 に上げると、1回の反射で光源に届き、鏡に橙色の像が現れます。</p>
     <h3 data-i18n="browserControls">ブラウザーでの操作</h3>
     <dl>
       <dt data-i18n="orbitZoom">視点を回す・拡大する</dt><dd data-i18n="orbitZoomHow">ドラッグ・ホイール／ピンチ</dd>
       <dt data-i18n="resetView">基準視点に戻す</dt><dd data-i18n="homeHow">映像内の照準ボタン</dd>
-      <dt data-i18n="keyboard">描画領域を選択中</dt><dd><span data-i18n="keyboardW">← → でカメラを W 方向へ移動</span><br><span data-i18n="keyboardLight">スペースで光源を点灯・消灯</span><br><span data-i18n="keyboardSwap">Z / , で Z ↔ W を入れ替え（光の部屋を除く）</span></dd>
+      <dt data-i18n="keyboard">描画領域を選択中</dt>
+      <dd>
+        <span data-i18n="keyboardW">← → でカメラを W 方向へ移動</span><br>
+        <span data-i18n="keyboardLight">スペースで光源を点灯・消灯</span><br>
+        <span data-i18n="keyboardPlay">P でアニメーション再生・一時停止</span><br>
+        <span data-i18n="keyboardSwap">Z / , で Z ↔ W を入れ替え</span>
+      </dd>
       <dt data-i18n="gamepad">ゲームパッド</dt><dd data-i18n="gamepadHow">左スティック: 視点回転 / 右スティック: XW・YW 回転 / LT・RT: W 移動 / A・B: 拡大縮小 / X: Z↔W 入替 / Y: 光源 / Back: リセット / 十字 ← →: シーン切替</dd>
     </dl>
     <h3 data-i18n="xrControls">VR コントローラー</h3>

@@ -6,8 +6,11 @@ import {
   cameraFrame,
   composeCurrentFrame,
   embeddingMatrix,
+  getSceneObjects,
   identity4,
+  isAnimatedScene,
   planeRotation4,
+  traceRay4D,
 } from '../docs/optics.js';
 
 function det4(m) {
@@ -125,4 +128,96 @@ test('committing angle before applySO4Step after Z↔W rotates world XW instead 
   assert.ok(Math.abs(worldXW[0][3] - Math.sin(delta)) < 1e-6);
   assert.ok(Math.abs(worldXW[2][2] - 1) < 1e-6);
   assert.ok(Math.abs(worldXW[2][0]) < 1e-6 && Math.abs(worldXW[2][3]) < 1e-6);
+});
+
+test('animated scenes update coordinates over time and orbit witness starts outside H', () => {
+  assert.equal(isAnimatedScene('orbit'), true);
+  assert.equal(isAnimatedScene('clifford'), true);
+  assert.equal(isAnimatedScene('mirror'), false);
+
+  const o0 = getSceneObjects('orbit', 0);
+  const o1 = getSceneObjects('orbit', 2.0);
+  const w0 = o0.find((o) => o.witness);
+  const w1 = o1.find((o) => o.witness);
+  const distMove = Math.hypot(...w0.center.map((v, i) => v - w1.center[i]));
+  assert.ok(distMove > 1.0, `Expected amber orb to move along 4D orbit, moved only ${distMove}`);
+
+  const transform = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 4.9, 1]);
+  const { origin, right, up, back } = cameraFrame(transform, { plane: 'xw', angle: 0, w: 0, frame: null });
+  const d = w0.center.map((v, k) => v - origin[k]);
+  const dot = (a, b) => a.reduce((s, x, i) => s + x * b[i], 0);
+  const distToH2 = dot(d, d) - [right, up, back].reduce((s, ax) => s + dot(d, ax) ** 2, 0);
+  assert.ok(distToH2 > w0.radius ** 2, `Expected orbit witness outside H at t=0, got dist^2=${distToH2}`);
+
+  const c0 = getSceneObjects('clifford', 0).find((o) => o.witness);
+  const c1 = getSceneObjects('clifford', 1.5).find((o) => o.witness);
+  assert.ok(Math.hypot(...c0.center.map((v, i) => v - c1.center[i])) > 0.5);
+});
+
+test('traceRay4D matches optical bounce counts for mirror, glass, relay, and orbit', () => {
+  const transform = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 4.9, 1]);
+  const state = { plane: 'xw', angle: 0, w: 0, frame: null };
+  const { origin, back } = cameraFrame(transform, state);
+  const fwd = back.map((v) => -v);
+
+  assert.equal(traceRay4D(origin, fwd, SCENES.mirror, 0).hitWitness, false);
+  assert.equal(traceRay4D(origin, fwd, SCENES.mirror, 1).hitWitness, true);
+  assert.equal(traceRay4D(origin, fwd, SCENES.glass, 1).hitWitness, false);
+  assert.equal(traceRay4D(origin, fwd, SCENES.glass, 2).hitWitness, true);
+  assert.equal(traceRay4D(origin, fwd, SCENES.relay, 1).hitWitness, false);
+  assert.equal(traceRay4D(origin, fwd, SCENES.relay, 2).hitWitness, true);
+
+  // Orbit at t=0: ray aimed from eye inside H toward the left (+W) mirror port hits the hidden amber orb.
+  const orbitObjs = getSceneObjects('orbit', 0);
+  const { right, up } = cameraFrame(transform, state);
+  const dot = (a, b) => a.reduce((s, x, i) => s + x * b[i], 0);
+  const port = [-1.05, -0.05, 0, 0];
+  const d = port.map((v, k) => v - origin[k]);
+  const dx = dot(d, right), dy = dot(d, up), df = dot(d, fwd);
+  const probe = [0, 1, 2, 3].map((k) => right[k] * dx + up[k] * dy + fwd[k] * df);
+  assert.equal(traceRay4D(origin, probe, orbitObjs, 0).hitWitness, false);
+  assert.equal(traceRay4D(origin, probe, orbitObjs, 1).hitWitness, true);
+});
+
+test('traceRay4D ignores interior backfaces of non-glass spheres (prevents floor/wall blackout)', () => {
+  const floor = SCENES.mirror.find((o) => o.name === 'Reflecting floor');
+  const insideFloor = [floor.center[0], floor.center[1] + floor.radius - 0.1, floor.center[2], floor.center[3]];
+  const upDir = [0, 1, 0, 0];
+  const res = traceRay4D(insideFloor, upDir, [floor], 2);
+  assert.equal(res.segments[0].event, 'miss');
+});
+
+test('clifford beads lie on the exact Clifford torus with isoclinic constant radius and no mirror overlap', () => {
+  const rMirror = getSceneObjects('clifford', 0).find((o) => o.name === 'Rear W-mirror');
+  const core = getSceneObjects('clifford', 0).find((o) => o.name === 'Core glass');
+  const expectedNorm = Math.hypot(1.38, 1.38);
+  let minMirrorClearance = Infinity;
+  let minCoreClearance = Infinity;
+  for (let t = 0; t <= 12; t += 0.1) {
+    const objs = getSceneObjects('clifford', t);
+    for (const o of objs) {
+      if (!o.dynamic) continue;
+      const norm = Math.hypot(...o.center);
+      assert.ok(Math.abs(norm - expectedNorm) < 1e-5, `Expected constant radius ${expectedNorm}, got ${norm}`);
+      const dMirror = Math.hypot(...o.center.map((v, i) => v - rMirror.center[i])) - (o.radius + rMirror.radius);
+      const dCore = Math.hypot(...o.center.map((v, i) => v - core.center[i])) - (o.radius + core.radius);
+      if (dMirror < minMirrorClearance) minMirrorClearance = dMirror;
+      if (dCore < minCoreClearance) minCoreClearance = dCore;
+    }
+  }
+  assert.ok(minMirrorClearance > 0.2, `Expected rear mirror clearance > 0.2, got ${minMirrorClearance}`);
+  assert.ok(minCoreClearance > 0.5, `Expected core glass clearance > 0.5, got ${minCoreClearance}`);
+});
+
+test('traceRay4D preserves glass interior backface hits and handles TIR vs transmission', () => {
+  const transform = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 4.9, 1]);
+  const f0 = cameraFrame(transform, { plane: 'xw', angle: 0, w: 0, frame: null });
+  const rTir = traceRay4D(f0.origin, f0.back.map((v) => -v), SCENES.tir, 1);
+  assert.equal(rTir.segments[0].event, 'tir');
+  assert.equal(rTir.hitWitness, true);
+
+  const f1 = cameraFrame(transform, { plane: 'xw', angle: 0, w: -0.30, frame: null });
+  const rTrans = traceRay4D(f1.origin, f1.back.map((v) => -v), SCENES.tir, 1);
+  assert.equal(rTrans.segments[0].event, 'refract');
+  assert.equal(rTrans.hitWitness, false);
 });

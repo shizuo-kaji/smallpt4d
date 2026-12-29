@@ -14,8 +14,55 @@ const black = [0, 0, 0];
 function lamp(point, radius) {
   return ball('Off-axis emitter', point, radius, 'diffuse', black, [5.0, 1.16, .16], true);
 }
-const floor = ball('Reflecting floor', [0, -41.15, 0, 0], 40, 'mirror', [.32, .34, .42]);
+const floor = ball('Reflecting floor', [0, -41.28, 0, 0], 40, 'mirror', [.40, .43, .52]);
 const s = Math.SQRT1_2;
+
+function dynamicBall(name, point, radius, material, color, emission = [0, 0, 0], witness = false) {
+  return {...ball(name, point, radius, material, color, emission, witness), dynamic: true};
+}
+
+function buildOrbitDynamic(time = 0) {
+  const theta = time * 0.65 + Math.PI / 2;
+  const theta2 = theta + Math.PI / 2;
+  const orbitPoint = t => [
+    0.14 * Math.sin(2 * t),
+    0.08 + 0.48 * Math.cos(t),
+    0.25,
+    2.08 * Math.sin(t),
+  ];
+  return [
+    dynamicBall('Amber orb', orbitPoint(theta), 0.42, 'diffuse', black, [5.4, 1.45, 0.20], true),
+    dynamicBall('Cyan orb', orbitPoint(theta2), 0.37, 'diffuse', black, [0.22, 3.1, 4.3]),
+  ];
+}
+
+function buildCliffordDynamic(time = 0) {
+  // True isoclinic rotation on the equal-radius Clifford torus S¹(r) × S¹(r) ⊂ S³(√2·r).
+  const r = 1.38;
+  const omega = 0.55;
+  const beads = [];
+  for (let k = 0; k < 8; k++) {
+    const a = (2 * Math.PI * k) / 8;
+    const th = a + time * omega;
+    const ph = 2 * a + time * omega;
+    const point = [
+      r * Math.cos(th),
+      r * Math.sin(th),
+      r * Math.cos(ph),
+      r * Math.sin(ph),
+    ];
+    if (k === 0 || k === 4) {
+      beads.push(dynamicBall('Amber bead', point, 0.26, 'diffuse', black, [4.8, 1.35, 0.22], true));
+    } else if (k === 2 || k === 6) {
+      beads.push(dynamicBall('Cyan bead', point, 0.26, 'diffuse', black, [0.25, 2.8, 3.4]));
+    } else if (k === 1 || k === 5) {
+      beads.push(dynamicBall('Violet bead', point, 0.26, 'diffuse', black, [2.4, 0.45, 2.9]));
+    } else {
+      beads.push(dynamicBall('Mirror bead', point, 0.26, 'mirror', silver));
+    }
+  }
+  return beads;
+}
 
 // The D4 roots are the 24 vertices of a regular 24-cell. Tilt and translate
 // the entire crystal rigidly to arrange an optical path between two vertices.
@@ -56,6 +103,20 @@ function build24Cell() {
 }
 
 export const SCENES = {
+  orbit: [
+    ball('Plus-W mirror', [-1.499, -0.086, -0.736, -0.599], 1.05, 'mirror', [.96, .91, .86]),
+    ball('Minus-W mirror', [1.499, -0.086, -0.736, 0.599], 1.05, 'mirror', [.86, .93, .98]),
+    ball('Center glass lens', [0, -0.62, -1.15, 0], 0.46, 'glass', transparent),
+    ball('Plus-W beacon', [0.46, -0.46, 0.15, 2.02], 0.19, 'diffuse', black, [2.6, 0.48, 1.35]),
+    ball('Minus-W beacon', [-0.46, -0.46, 0.15, -2.02], 0.19, 'diffuse', black, [0.35, 1.85, 1.45]),
+    ...buildOrbitDynamic(0),
+    floor,
+  ],
+  clifford: [
+    ball('Core glass', [0, 0, 0, 0], 0.78, 'glass', transparent),
+    ball('Rear W-mirror', [0, 0, -2.05, -1.05], 0.85, 'mirror', silver),
+    ...buildCliffordDynamic(0),
+  ],
   mirror: [
     ball('Witness mirror', [0, 0, -s, -s], 1, 'mirror', silver),
     lamp([0, 0, 0, 2], .58),
@@ -76,13 +137,13 @@ export const SCENES = {
     floor,
   ],
   room: [
-    ball('Left wall', [-42.10, 0, 0, 0], 40, 'mirror', [.70, .28, .36]),
-    ball('Right wall', [42.10, 0, 0, 0], 40, 'mirror', [.22, .53, .70]),
-    ball('Back wall', [0, 0, -43.15, 0], 40, 'diffuse', [.45, .47, .54], [.018, .023, .043]),
-    ball('Ceiling', [0, 41.70, 0, 0], 40, 'diffuse', [.12, .13, .15], [.48, .56, .78]),
+    ball('Left wall', [-42.50, 0, 0, 0], 40, 'mirror', [.70, .28, .36]),
+    ball('Right wall', [42.50, 0, 0, 0], 40, 'mirror', [.22, .53, .70]),
+    ball('Back wall', [0, 0, -43.40, 0], 40, 'diffuse', [.45, .47, .54], [.03, .038, .065]),
+    ball('Ceiling', [0, 42.05, 0, 0], 40, 'diffuse', [.12, .13, .15], [.56, .64, .86]),
     floor,
-    ball('W− wall', [0, 0, 0, -42.0], 40, 'mirror', [.48, .38, .60]),
-    ball('W+ wall', [0, 0, 0, 42.4], 40, 'mirror', [.40, .52, .54]),
+    ball('W− wall', [0, 0, 0, -42.35], 40, 'mirror', [.48, .38, .60]),
+    ball('W+ wall', [0, 0, 0, 42.55], 40, 'mirror', [.40, .52, .54]),
     ball('Chrome', [-.74, -.40, -.71, -.30], .81, 'mirror', silver),
     ball('Glass', [.78, -.53, -.09, .31], .72, 'glass', transparent),
     ball('Matte', [.16, -.71, -1.87, .11], .43, 'diffuse', [.55, .72, .67]),
@@ -123,9 +184,159 @@ export const SCENES = {
   ],
 };
 export const SCENE_TITLES = {
+  orbit: '4D Orbit', clifford: 'Clifford Ring',
   mirror: 'Off-Axis Mirror', glass: 'Glass Lens', room: 'Four-Dimensional Room',
   relay: 'Two-Mirror Relay', cell24: '24-Cell Constellation', tir: 'Critical Angle',
 };
+
+export function isAnimatedScene(sceneId) {
+  return sceneId === 'orbit' || sceneId === 'clifford';
+}
+
+export function getSceneObjects(sceneId, time = 0) {
+  const base = SCENES[sceneId];
+  if (!base) return [];
+  if (!isAnimatedScene(sceneId)) return base;
+  const dynamic = sceneId === 'orbit' ? buildOrbitDynamic(time) : buildCliffordDynamic(time);
+  let di = 0;
+  return base.map(obj => (obj.dynamic ? dynamic[di++] : obj));
+}
+
+export function sceneDefaultCamera(sceneId) {
+  return { distance: sceneId === 'room' ? 3.8 : 4.9, pitch: 0 };
+}
+
+function dot4(a, b) {
+  return a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3];
+}
+
+function normalize4(v) {
+  const len = Math.hypot(v[0], v[1], v[2], v[3]) || 1;
+  return [v[0] / len, v[1] / len, v[2] / len, v[3] / len];
+}
+
+// Deterministic 4D ray tracer for the interactive 2D (d_f, d_w) optical diagram.
+// Matches renderer.js intersection, front-face-only non-glass culling, mirror
+// reflection, and Snell refraction (eta = 1/1.5 entering, 1.5 exiting).
+export function traceRay4D(origin, dir, objects, maxBounces = 2) {
+  const EPS = 0.00015;
+  const FAR = 10000;
+  const MISS_LEN = 12;
+  let ro = [origin[0], origin[1], origin[2], origin[3]];
+  let rd = normalize4(dir);
+  const segments = [];
+  let hitWitness = false;
+
+  for (let bounce = 0; bounce <= maxBounces; bounce++) {
+    let bestT = FAR;
+    let bestObj = null;
+    for (const obj of objects) {
+      const c = obj.center;
+      const dx = c[0] - ro[0];
+      const dy = c[1] - ro[1];
+      const dz = c[2] - ro[2];
+      const dw = c[3] - ro[3];
+      const b = dx * rd[0] + dy * rd[1] + dz * rd[2] + dw * rd[3];
+      const px = dx - b * rd[0];
+      const py = dy - b * rd[1];
+      const pz = dz - b * rd[2];
+      const pw = dw - b * rd[3];
+      const disc = obj.radius * obj.radius - (px * px + py * py + pz * pz + pw * pw);
+      if (disc <= 0) continue;
+      const root = Math.sqrt(disc);
+      let t = b - root;
+      if (t <= EPS) {
+        if (obj.material !== 'glass') continue;
+        t = b + root;
+      }
+      if (t > EPS && t < bestT) {
+        bestT = t;
+        bestObj = obj;
+      }
+    }
+
+    if (!bestObj) {
+      const to = [
+        ro[0] + MISS_LEN * rd[0],
+        ro[1] + MISS_LEN * rd[1],
+        ro[2] + MISS_LEN * rd[2],
+        ro[3] + MISS_LEN * rd[3],
+      ];
+      segments.push({ from: ro, to, normal: null, hitObject: null, event: 'miss', bounce });
+      break;
+    }
+
+    const hit = [
+      ro[0] + bestT * rd[0],
+      ro[1] + bestT * rd[1],
+      ro[2] + bestT * rd[2],
+      ro[3] + bestT * rd[3],
+    ];
+    const normal = normalize4([
+      hit[0] - bestObj.center[0],
+      hit[1] - bestObj.center[1],
+      hit[2] - bestObj.center[2],
+      hit[3] - bestObj.center[3],
+    ]);
+    const isEmissive = bestObj.emission && (bestObj.emission[0] > 0 || bestObj.emission[1] > 0 || bestObj.emission[2] > 0);
+
+    if (bestObj.material === 'diffuse') {
+      const event = isEmissive ? 'emit' : 'diffuse';
+      if (bestObj.witness) hitWitness = true;
+      segments.push({ from: ro, to: hit, normal, hitObject: bestObj, event, bounce });
+      break;
+    }
+
+    if (bounce === maxBounces) {
+      segments.push({ from: ro, to: hit, normal, hitObject: bestObj, event: 'limit', bounce });
+      break;
+    }
+
+    if (bestObj.material === 'mirror') {
+      const dn = dot4(rd, normal);
+      const reflected = normalize4([
+        rd[0] - 2 * dn * normal[0],
+        rd[1] - 2 * dn * normal[1],
+        rd[2] - 2 * dn * normal[2],
+        rd[3] - 2 * dn * normal[3],
+      ]);
+      segments.push({ from: ro, to: hit, normal, hitObject: bestObj, event: 'reflect', bounce });
+      ro = hit;
+      rd = reflected;
+    } else {
+      const entering = dot4(normal, rd) < 0;
+      const nl = entering ? normal : [-normal[0], -normal[1], -normal[2], -normal[3]];
+      const eta = entering ? 1 / 1.5 : 1.5;
+      const cosIn = Math.max(0, Math.min(1, -dot4(rd, nl)));
+      const cosOut2 = 1 - eta * eta * (1 - cosIn * cosIn);
+      if (cosOut2 <= 0) {
+        const dn = dot4(rd, normal);
+        const reflected = normalize4([
+          rd[0] - 2 * dn * normal[0],
+          rd[1] - 2 * dn * normal[1],
+          rd[2] - 2 * dn * normal[2],
+          rd[3] - 2 * dn * normal[3],
+        ]);
+        segments.push({ from: ro, to: hit, normal, hitObject: bestObj, event: 'tir', bounce });
+        ro = hit;
+        rd = reflected;
+      } else {
+        const k = eta * cosIn - Math.sqrt(cosOut2);
+        const transmitted = normalize4([
+          eta * rd[0] + k * nl[0],
+          eta * rd[1] + k * nl[1],
+          eta * rd[2] + k * nl[2],
+          eta * rd[3] + k * nl[3],
+        ]);
+        segments.push({ from: ro, to: hit, normal, hitObject: bestObj, event: 'refract', bounce });
+        ro = hit;
+        rd = transmitted;
+      }
+    }
+  }
+
+  return { segments, hitWitness };
+}
 
 // Column-major 4×4 matrix multiplication: out = A * B.
 function mulMat4(A, B) {

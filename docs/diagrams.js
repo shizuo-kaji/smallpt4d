@@ -13,7 +13,14 @@ const iconPaths = {
   relay: 'M3 5h8m2 14h8M2 13l5-7 9 12 6-8',
   cell24: 'M12 2 21 7v10l-9 5-9-5V7ZM12 2 7 12l5 10 5-10ZM3 7l14 5-14 5m18-10L7 12l14 5',
   tir: 'M2 6h20M2 15l6-8 7 11 7-9M5.5 7l2.5-1 1.5 2',
-  light: 'M15 18H9M10 21h4M8.5 14a6 6 0 1 1 7 0l-1 2h-5Z'
+  light: 'M15 18H9M10 21h4M8.5 14a6 6 0 1 1 7 0l-1 2h-5Z',
+  orbit4d: 'M4 5v14M20 5v14M7 12c0-3 10-3 10 0s-10 3-10 0ZM12 9.2v.1M12 14.8v.1',
+  clifford: 'M9 12a5 5 0 1 1 10 0 5 5 0 1 1-10 0ZM5 12a5 5 0 1 1 10 0 5 5 0 1 1-10 0Z',
+  play: 'M8 5.5 19 12 8 18.5Z',
+  pause: 'M8 6h3v12H8ZM13 6h3v12h-3Z',
+  explore: 'M2.5 12s3.8-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.8 6.5-9.5 6.5S2.5 12 2.5 12ZM12 9a3 3 0 1 1 0 6 3 3 0 0 1 0-6Z',
+  explain: 'M3 16h18M4 12l7-6 9 10M11 6v10M15 9l4-3',
+  spark: 'M13 2 4.5 13H11l-1 9 8.5-11H12Z'
 };
 class UiIcon extends HTMLElement {
   static get observedAttributes() { return ['name']; }

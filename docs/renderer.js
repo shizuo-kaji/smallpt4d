@@ -1,6 +1,8 @@
 import { createLegend } from './xr-legend.js';
-import { SCENES, embeddingMatrix } from './optics.js';
+import { SCENES, embeddingMatrix, getSceneObjects, isAnimatedScene } from './optics.js';
 export { SCENE_TITLES } from './optics.js';
+
+const MAX_DYNAMIC = 10;
 
 const vertexSource = `
 attribute vec2 aPosition;
@@ -13,10 +15,12 @@ void main() {
 function sceneSource(objects) {
   const literal = n => n.toFixed(9);
   const vector = v => `vec${v.length}(${v.map(literal).join(',')})`;
+  let dynIdx = 0;
   return objects.map(s => {
     const material = {diffuse: 0, mirror: 1, glass: 2}[s.material];
+    const center = s.dynamic ? `uDynamic[${dynIdx++}]` : vector(s.center);
     const emission = (s.witness ? 'float(uLightOn)*' : '') + vector(s.emission);
-    return `testBall(h, ro, rd, ${vector(s.center)}, ${literal(s.radius)}, ${material}, ${vector(s.color)}, ${emission});`;
+    return `testBall(h, ro, rd, ${center}, ${literal(s.radius)}, ${material}, ${vector(s.color)}, ${emission});`;
   }).join('\n');
 }
 
@@ -25,6 +29,7 @@ precision highp float;
 varying vec2 vNdc;
 uniform mat4 uCamera, uBasis;
 uniform vec4 uLens;
+uniform vec4 uDynamic[${MAX_DYNAMIC}];
 uniform vec2 uPixelNdc, uJitter;
 uniform float uTravel, uEyeW, uSample, uPixel;
 uniform int uBounces, uMode;
@@ -46,7 +51,10 @@ void testBall(inout Hit h, vec4 ro, vec4 rd, vec4 center, float radius,
   if (disc <= 0.) return;
   float root = sqrt(disc);
   float t = b - root;
-  if (t <= EPS) t = b + root;
+  if (t <= EPS) {
+    if (material != 2) return;
+    t = b + root;
+  }
   if (t > EPS && t < h.t) h = Hit(t,center,albedo,emission,material);
 }
 
@@ -85,6 +93,11 @@ vec3 environment(vec4 worldDir) {
   radiance += violet * vec3(.67,.28,.89);
   float teal = smoothstep(.31,.78,-d.y-.24*d.x) * smoothstep(-.28,.44,d.z-.74*d.w);
   radiance += teal * vec3(.07,.56,.69);
+  float zenith = smoothstep(.10,.82,d.y);
+  radiance += zenith * vec3(.14,.18,.28);
+  float q = (d.y+.06)*4.5;
+  float horizonRim = exp(-q*q) * (.28 + .72 * smoothstep(-.98,-.25,d.z));
+  radiance += horizonRim * vec3(.032,.042,.072);
   if (d.z < -.62) {
     vec2 p = (d.xy+.35*d.w)/(-d.z)*43.;
     vec2 cell = floor(p);
@@ -243,7 +256,7 @@ function makeProgram(gl, objects) {
     throw Error(message || 'WebGL program could not be linked');
   }
   const u = {};
-  for (const name of ['Camera','Basis','Lens','PixelNdc','Jitter','Travel','EyeW','Sample',
+  for (const name of ['Camera','Basis','Lens','Dynamic','PixelNdc','Jitter','Travel','EyeW','Sample',
     'Pixel','Bounces','Mode','LightOn','Immersive','Legend','History']) {
     u[name] = gl.getUniformLocation(program,'u'+name);
   }
@@ -267,10 +280,11 @@ export function createRenderer(canvas) {
   const gl = canvas.getContext('webgl',{alpha:false,antialias:false,depth:false,stencil:false});
   if (!gl) throw Error('WebGL is unavailable');
   let programs, triangle, label, history, framebuffer, historySize, previous, count;
+  const dynBuf = new Float32Array(MAX_DYNAMIC * 4);
 
   function restore() {
     programs = new Map();
-    programs.set('mirror',makeProgram(gl,SCENES.mirror));
+    programs.set('orbit', makeProgram(gl, SCENES.orbit));
     triangle=gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER,triangle);
     gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
@@ -305,6 +319,17 @@ export function createRenderer(canvas) {
     gl.uniformMatrix4fv(u.Camera,false,transform);
     gl.uniformMatrix4fv(u.Basis,false,basis);
     gl.uniform4f(u.Lens,projection[0],projection[5],projection[8],projection[9]);
+    if (u.Dynamic) {
+      const objs = getSceneObjects(state.scene, state.time || 0);
+      let di = 0;
+      for (const obj of objs) {
+        if (obj.dynamic && di < MAX_DYNAMIC) {
+          dynBuf.set(obj.center, di * 4);
+          di++;
+        }
+      }
+      gl.uniform4fv(u.Dynamic, dynBuf);
+    }
     gl.uniform2f(u.PixelNdc,2/width,2/height);
     gl.uniform1f(u.Pixel,2/(Math.abs(projection[5])*height));
     gl.uniform1f(u.Travel,state.w);
@@ -332,7 +357,8 @@ export function createRenderer(canvas) {
       historySize=[width,height];
       previous=null;
     }
-    const key=[state.scene,state.w,eyeW,state.lightOn,state.bounces,
+    const timeKey = isAnimatedScene(state.scene) ? (state.time || 0).toFixed(4) : '0';
+    const key=[state.scene,timeKey,state.w,eyeW,state.lightOn,state.bounces,
       ...basis,...projection,...transform].join(',');
     if (key!==previous) { previous=key; count=0; }
 

@@ -1,3 +1,5 @@
+import { isAnimatedScene, sceneDefaultCamera } from './optics.js';
+
 const initialDistance = 4.9;
 const initialPitch = 0;
 const halfFov = 39 * Math.PI / 360;
@@ -68,7 +70,7 @@ function controllerAxis(sources, component) {
 }
 
 export function createViewer(canvas, renderer, {
-  getState, onXRStatus, onXRSelect, onXRAxis, onXRRotate, onXRSqueeze, onGamepad4D, onGamepadAction, onError, onViewChange
+  getState, onXRStatus, onXRSelect, onXRAxis, onXRRotate, onXRSqueeze, onXRAnimate, onGamepad4D, onGamepadAction, onError, onViewChange
 }) {
   const { gl } = renderer;
   let yaw = 0, pitch = initialPitch, distance = initialDistance;
@@ -102,26 +104,43 @@ export function createViewer(canvas, renderer, {
       canvas.height = height;
     }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    const refining = renderer.draw({
-      viewport: { x: 0, y: 0, width, height },
-      projection: desktopProjection(width / height),
-      transform: orbitTransform(yaw, pitch, distance),
-      state: getState(), progressive: true
-    });
-    if (refining) requestRender();
+    const state = getState();
+    try {
+      const refining = renderer.draw({
+        viewport: { x: 0, y: 0, width, height },
+        projection: desktopProjection(width / height),
+        transform: orbitTransform(yaw, pitch, distance),
+        state,
+        progressive: !(state.playing && isAnimatedScene(state.scene))
+      });
+      if (refining) requestRender();
+    } catch (error) {
+      console.error(error);
+      contextLost = true;
+      onError?.('webglUnavailable');
+    }
   }
 
-  function resetView() {
+  function resetView(sceneId) {
+    const defaults = sceneDefaultCamera(sceneId ?? getState().scene);
     yaw = 0;
-    pitch = initialPitch;
-    distance = initialDistance;
+    pitch = defaults.pitch;
+    distance = defaults.distance;
     anchor = null;
     onViewChange?.();
     requestRender();
   }
 
   function zoomBy(factor) {
-    distance = clamp(distance * factor, 2.8, 10);
+    distance = clamp(distance * factor, 2.4, 10);
+    onViewChange?.();
+    requestRender();
+  }
+
+  function setOrbit(newYaw, newPitch, newDistance) {
+    yaw = newYaw;
+    pitch = clamp(newPitch, -1.4, 1.4);
+    distance = clamp(newDistance, 2.4, 10);
     onViewChange?.();
     requestRender();
   }
@@ -211,6 +230,7 @@ export function createViewer(canvas, renderer, {
       const up = -controllerAxis(session.inputSources, 1);
       if (horizontal) onXRAxis(horizontal, dt);
       if (up) onXRRotate?.(up, dt);
+      onXRAnimate?.(dt);
     }
     const state = getState();
     gl.bindFramebuffer(gl.FRAMEBUFFER, layer.framebuffer);
@@ -357,5 +377,5 @@ export function createViewer(canvas, renderer, {
   navigator.xr?.addEventListener('devicechange', detectXR);
   detectXR();
   requestRender();
-  return { enterVR, resetView, zoomBy, requestRender, getTransform, startPadLoop };
+  return { enterVR, resetView, zoomBy, setOrbit, requestRender, getTransform, startPadLoop };
 }
