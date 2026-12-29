@@ -127,20 +127,85 @@ export const SCENE_TITLES = {
   relay: 'Two-Mirror Relay', cell24: '24-Cell Constellation', tir: 'Critical Angle',
 };
 
+// Column-major 4×4 matrix multiplication: out = A * B.
+function mulMat4(A, B) {
+  const out = new Float32Array(16);
+  for (let c = 0; c < 4; c++) {
+    for (let r = 0; r < 4; r++) {
+      let s = 0;
+      for (let k = 0; k < 4; k++) s += A[k * 4 + r] * B[c * 4 + k];
+      out[c * 4 + r] = s;
+    }
+  }
+  return out;
+}
+
+// Column-major identity matrix.
+export function identity4() {
+  return new Float32Array([1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1]);
+}
+
+// Column-major SO(4) rotation in the plane spanned by (axis, w).
+export function planeRotation4(plane, angle) {
+  const axis = 'xyz'.indexOf(plane[0]);
+  const c = Math.cos(angle), s = Math.sin(angle);
+  const R = identity4();
+  if (axis < 0) return R;
+  R[axis * 4 + axis] = c;
+  R[axis * 4 + 3] = s;
+  R[3 * 4 + axis] = -s;
+  R[3 * 4 + 3] = c;
+  return R;
+}
+
+// Column Gram–Schmidt re-orthonormalization preserving det = +1.
+export function orthonormalize4(m) {
+  const out = new Float32Array(m);
+  for (let j = 0; j < 4; j++) {
+    for (let k = 0; k < j; k++) {
+      let d = 0;
+      for (let r = 0; r < 4; r++) d += out[j * 4 + r] * out[k * 4 + r];
+      for (let r = 0; r < 4; r++) out[j * 4 + r] -= d * out[k * 4 + r];
+    }
+    let n = 0;
+    for (let r = 0; r < 4; r++) n += out[j * 4 + r] * out[j * 4 + r];
+    n = Math.sqrt(n) || 1;
+    for (let r = 0; r < 4; r++) out[j * 4 + r] /= n;
+  }
+  return out;
+}
+
+// Commit the current active plane rotation onto `state.frame` (returning a fresh SO(4) matrix).
+export function composeCurrentFrame(state) {
+  const base = state.frame || identity4();
+  const R = planeRotation4(state.plane, state.angle);
+  return orthonormalize4(mulMat4(R, base));
+}
+
+// Pre-multiply an incremental plane rotation onto `frame` (used by Gamepad 4D sticks).
+export function applySO4Step(frame, plane, deltaAngle) {
+  const base = frame || identity4();
+  return orthonormalize4(mulMat4(planeRotation4(plane, deltaAngle), base));
+}
+
 // Column-major isometry: camera-space origin and film axes are transformed
 // together under the user's 4D orbit. W travel is in fixed world coordinates.
+// When `state.frame` is absent, executes the original single-plane path bit-identically.
 export function embeddingMatrix(state) {
   const axis = 'xyz'.indexOf(state.plane[0]);
   const c = Math.cos(state.angle), s = Math.sin(state.angle);
   const result = new Float32Array(16);
   for (let i = 0; i < 4; i++) {
     const p = baseline([Number(i===0), Number(i===1), Number(i===2), Number(i===3)]);
-    const a = p[axis], w = p[3];
-    p[axis] = c*a - s*w;
-    p[3] = s*a + c*w;
+    if (!state.frame) {
+      const a = p[axis], w = p[3];
+      p[axis] = c*a - s*w;
+      p[3] = s*a + c*w;
+    }
     result.set(p, 4*i);
   }
-  return result;
+  if (!state.frame) return result;
+  return mulMat4(mulMat4(planeRotation4(state.plane, state.angle), state.frame), result);
 }
 
 export function cameraFrame(transform, state) {

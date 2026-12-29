@@ -26,7 +26,7 @@ varying vec2 vNdc;
 uniform mat4 uCamera, uBasis;
 uniform vec4 uLens;
 uniform vec2 uPixelNdc, uJitter;
-uniform float uTravel, uSample, uPixel;
+uniform float uTravel, uEyeW, uSample, uPixel;
 uniform int uBounces, uMode;
 uniform bool uLightOn, uImmersive;
 uniform sampler2D uLegend, uHistory;
@@ -203,7 +203,7 @@ void main() {
   vec3 eyeDir = normalize(vec3((vNdc+uJitter*uPixelNdc+uLens.zw)/uLens.xy,-1.));
   vec3 ray3 = normalize(mat3(uCamera)*eyeDir);
   vec3 eye3 = uCamera[3].xyz;
-  vec4 ro = uBasis*vec4(eye3,0.) + vec4(0.,0.,0.,uTravel);
+  vec4 ro = uBasis*vec4(eye3,uEyeW) + vec4(0.,0.,0.,uTravel);
   vec4 rd = normalize(uBasis*vec4(ray3,0.));
   vec2 rng = gl_FragCoord.xy + (uSample+1.)*vec2(31.17,67.37);
   float surface;
@@ -243,7 +243,7 @@ function makeProgram(gl, objects) {
     throw Error(message || 'WebGL program could not be linked');
   }
   const u = {};
-  for (const name of ['Camera','Basis','Lens','PixelNdc','Jitter','Travel','Sample',
+  for (const name of ['Camera','Basis','Lens','PixelNdc','Jitter','Travel','EyeW','Sample',
     'Pixel','Bounces','Mode','LightOn','Immersive','Legend','History']) {
     u[name] = gl.getUniformLocation(program,'u'+name);
   }
@@ -293,20 +293,22 @@ export function createRenderer(canvas) {
     gl.disable(gl.DITHER);
   }
 
-  function draw({viewport,projection,transform,state,immersive=false,frameTime,progressive=false}) {
+  function draw({viewport,projection,transform,state,immersive=false,frameTime,progressive=false,eyeW=0}) {
     const {x,y,width,height}=viewport;
     if (!programs.has(state.scene)) programs.set(state.scene,makeProgram(gl,SCENES[state.scene]));
     const {program,u,position}=programs.get(state.scene);
+    const basis = embeddingMatrix(state);
     gl.useProgram(program);
     gl.bindBuffer(gl.ARRAY_BUFFER,triangle);
     gl.enableVertexAttribArray(position);
     gl.vertexAttribPointer(position,2,gl.FLOAT,false,0,0);
     gl.uniformMatrix4fv(u.Camera,false,transform);
-    gl.uniformMatrix4fv(u.Basis,false,embeddingMatrix(state));
+    gl.uniformMatrix4fv(u.Basis,false,basis);
     gl.uniform4f(u.Lens,projection[0],projection[5],projection[8],projection[9]);
     gl.uniform2f(u.PixelNdc,2/width,2/height);
     gl.uniform1f(u.Pixel,2/(Math.abs(projection[5])*height));
     gl.uniform1f(u.Travel,state.w);
+    gl.uniform1f(u.EyeW,eyeW);
     gl.uniform1i(u.Bounces,state.bounces);
     gl.uniform1i(u.LightOn,state.lightOn ? 1 : 0);
     gl.uniform1i(u.Immersive,immersive ? 1 : 0);
@@ -330,8 +332,8 @@ export function createRenderer(canvas) {
       historySize=[width,height];
       previous=null;
     }
-    const key=[state.scene,state.w,state.plane,state.angle,state.lightOn,state.bounces,
-      ...projection,...transform].join(',');
+    const key=[state.scene,state.w,eyeW,state.lightOn,state.bounces,
+      ...basis,...projection,...transform].join(',');
     if (key!==previous) { previous=key; count=0; }
 
     if (count<48) {

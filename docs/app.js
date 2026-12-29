@@ -1,4 +1,5 @@
 import { createRenderer } from './renderer.js';
+import { applySO4Step, composeCurrentFrame } from './optics.js';
 import { initialLanguage, localizePage, saveLanguage, translate } from './i18n.js';
 import { sceneCopy } from './scene-copy.js';
 import { createViewer } from './viewer.js';
@@ -9,12 +10,13 @@ const byId = id => document.getElementById(id);
 const presets = [...document.querySelectorAll('[data-scene]')];
 const planes = [...document.querySelectorAll('[data-plane]')];
 const anglePresets = [...document.querySelectorAll('[data-angle]')];
-const state = { scene: 'mirror', w: 0, angle: 0, plane: 'xw', bounces: 5, lightOn: true, language: initialLanguage() };
+const state = { scene: 'mirror', w: 0, angle: 0, plane: 'xw', bounces: 5, lightOn: true, frame: null, compose: false, eyeW: 0, language: initialLanguage() };
 const canvas = byId('scene-canvas');
 const sliceCanvas = byId('slice-canvas');
 const sliceReadout = byId('slice-readout');
-const wInput = byId('w'), angleInput = byId('angle'), bounceInput = byId('bounces');
+const wInput = byId('w'), angleInput = byId('angle'), bounceInput = byId('bounces'), eyeWInput = byId('eye-w');
 const sweepWBtn = byId('sweep-w'), sweepAngleBtn = byId('sweep-angle');
+const swapZWBtn = byId('swap-zw'), composeBtn = byId('compose-so4');
 const dialog = byId('guide-dialog');
 let xrStatus = 'checking', noticeKey = '', viewer;
 let sweepMode = null, sweepRaf = 0, sweepLastTime = null, sweepPhase = 0, sweepAmp = 1.2, sweepLastW = null;
@@ -104,7 +106,8 @@ function updateControls() {
   byId('w-value').value = label;
   byId('viewport-w').textContent = 'ΔW = ' + label;
   updateRange(angleInput, (Math.round((state.angle * 180 / Math.PI) * 2) / 2).toFixed(1));
-  byId('angle-value').value = formatAngle(angleInput.valueAsNumber);
+  const angleLabel = formatAngle(angleInput.valueAsNumber);
+  byId('angle-value').value = state.frame ? angleLabel + ' · SO(4)' : angleLabel;
   updateRange(bounceInput, state.bounces);
   byId('bounce-value').value = state.bounces;
   byId('depth-readout').textContent = t('depthReadout', {count: state.bounces});
@@ -117,7 +120,22 @@ function updateControls() {
   for (const button of presets) button.setAttribute('aria-pressed', button.dataset.scene === state.scene);
   for (const button of planes) button.setAttribute('aria-pressed', button.dataset.plane === state.plane);
   const currentDeg = Math.round(angleInput.valueAsNumber * 2) / 2;
-  for (const button of anglePresets) button.setAttribute('aria-pressed', String(currentDeg === Number(button.dataset.angle)));
+  for (const button of anglePresets) button.setAttribute('aria-pressed', String(!state.frame && currentDeg === Number(button.dataset.angle)));
+  if (swapZWBtn) {
+    const disabled = state.scene === 'room';
+    swapZWBtn.disabled = disabled;
+    swapZWBtn.title = disabled ? t('swapZWDisabledRoom') : t('swapZWTip');
+    const swapped = !state.frame && state.plane === 'zw' && Math.abs(Math.abs(state.angle) - Math.PI / 2) < 0.02;
+    swapZWBtn.setAttribute('aria-pressed', String(swapped));
+  }
+  if (composeBtn) {
+    composeBtn.setAttribute('aria-pressed', String(state.compose));
+    composeBtn.textContent = t(state.compose ? 'composeSO4On' : 'composeSO4Off');
+  }
+  if (eyeWInput) {
+    updateRange(eyeWInput, (state.eyeW || 0).toFixed(2));
+    byId('eye-w-value').value = (state.eyeW || 0).toFixed(2);
+  }
   drawSlice();
   viewer?.requestRender();
 }
@@ -126,7 +144,18 @@ function resetCamera() {
   stopSweep();
   state.angle = state.w = 0;
   state.plane = 'xw';
+  state.frame = null;
   if (xrStatus !== 'active') viewer?.resetView();
+  updateControls();
+}
+
+function swapZW() {
+  if (state.scene === 'room') return;
+  stopSweep();
+  const isAt90 = !state.frame && state.plane === 'zw' && Math.abs(state.angle - Math.PI / 2) < 0.02;
+  state.frame = null;
+  state.plane = 'zw';
+  state.angle = isAt90 ? 0 : Math.PI / 2;
   updateControls();
 }
 
@@ -201,7 +230,21 @@ byId('vr').addEventListener('click', () => {
 });
 for (const button of presets) button.addEventListener('click', () => changeScene(button.dataset.scene));
 for (const button of planes) button.addEventListener('click', () => {
+  if (state.compose && button.dataset.plane !== state.plane) {
+    state.frame = composeCurrentFrame(state);
+    state.angle = 0;
+  }
   state.plane = button.dataset.plane;
+  updateControls();
+});
+swapZWBtn?.addEventListener('click', swapZW);
+composeBtn?.addEventListener('click', () => {
+  state.compose = !state.compose;
+  if (!state.compose) state.frame = null;
+  updateControls();
+});
+eyeWInput?.addEventListener('input', () => {
+  state.eyeW = Math.min(0.2, Math.max(0, eyeWInput.valueAsNumber));
   updateControls();
 });
 wInput.addEventListener('input', () => {
@@ -221,7 +264,9 @@ angleInput.addEventListener('input', () => {
 sweepAngleBtn.addEventListener('click', () => toggleSweep('angle'));
 for (const button of anglePresets) button.addEventListener('click', () => {
   if (sweepMode === 'angle') stopSweep();
-  state.angle = Number(button.dataset.angle) * Math.PI / 180;
+  const deg = Number(button.dataset.angle);
+  if (deg === 0) state.frame = null;
+  state.angle = deg * Math.PI / 180;
   updateControls();
 });
 document.addEventListener('visibilitychange', () => {
@@ -248,6 +293,9 @@ canvas.addEventListener('keydown', event => {
   } else if (event.key === ' ' && viewer) {
     event.preventDefault();
     if (!event.repeat) toggleLight();
+  } else if (event.key === ',' || event.key === 'z' || event.key === 'Z') {
+    event.preventDefault();
+    if (!event.repeat) swapZW();
   }
 });
 
@@ -258,7 +306,10 @@ try {
     getState: () => state,
     onXRStatus: updateXR,
     onXRSelect: toggleLight,
-    onXRAxis: (axis, dt) => setW(state.w + axis * dt * .8),
+    onXRAxis: (axis, dt) => {
+      if (sweepMode === 'w') stopSweep();
+      setW(state.w + axis * dt * .8);
+    },
     onXRRotate: (axis, dt) => {
       const turn = 2 * Math.PI;
       state.angle = ((state.angle + axis * dt + Math.PI) % turn + turn) % turn - Math.PI;
@@ -266,10 +317,35 @@ try {
     onXRSqueeze: handedness => {
       if (handedness === 'left') {
         const next = (planes.findIndex(button => button.dataset.plane === state.plane) + 1) % planes.length;
+        if (state.compose) {
+          state.frame = composeCurrentFrame(state);
+          state.angle = 0;
+        }
         state.plane = planes[next].dataset.plane;
       } else {
         const next = (presets.findIndex(button => button.dataset.scene === state.scene) + 1) % presets.length;
         changeScene(presets[next].dataset.scene);
+      }
+    },
+    onGamepad4D: (dx, dy, dt) => {
+      // Commit any active single-plane angle first so XW/YW steps act in the displayed world frame.
+      if (sweepMode === 'angle') stopSweep();
+      state.compose = true;
+      if (state.angle !== 0) {
+        state.frame = composeCurrentFrame(state);
+        state.angle = 0;
+      }
+      if (Math.abs(dx) > 0) state.frame = applySO4Step(state.frame, 'xw', dx * dt * 1.1);
+      if (Math.abs(dy) > 0) state.frame = applySO4Step(state.frame, 'yw', dy * dt * 1.1);
+      updateControls();
+    },
+    onGamepadAction: action => {
+      if (action === 'swapZW') swapZW();
+      else if (action === 'reset') resetCamera();
+      else if (action === 'prevScene' || action === 'nextScene') {
+        const delta = action === 'nextScene' ? 1 : -1;
+        const idx = presets.findIndex(button => button.dataset.scene === state.scene);
+        changeScene(presets[(idx + delta + presets.length) % presets.length].dataset.scene);
       }
     },
     onError: showGuide,
@@ -280,6 +356,6 @@ try {
   console.error(error);
   byId('render-error').textContent = t('webglUnavailable');
   byId('render-error').hidden = false;
-  for (const button of document.querySelectorAll('.controls button, .controls input, .camera-tools button, #compare-light')) button.disabled = true;
   updateXR('unsupported');
+  for (const button of document.querySelectorAll('.controls button, .controls input, .camera-tools button, #compare-light')) button.disabled = true;
 }

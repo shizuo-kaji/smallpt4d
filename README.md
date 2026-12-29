@@ -36,7 +36,7 @@ A ray $\mathbf{r}(t) = \mathbf{o} + t\mathbf{d}$ ($\|\mathbf{d}\|=1$) and a hype
 | 24-cell | Set the bounce limit to 0 and rotate from 0° to 45° in the ZW plane. | Each vertex carries a hypersphere. The rotation brings the orange one directly into view. |
 | Critical angle | From inside the glass, move the camera's W offset from 0 to −0.30. | The center ray crosses the critical angle and the orange reflection dims. |
 
-- **Desktop and mobile.** Drag to orbit, scroll or pinch to zoom, and select the crosshair to restore the home view. Use the sweep buttons to animate ΔW or 4D rotation continuously, or jump directly to `0°`, `45°`, and `90°`. With the viewport focused, use the left and right arrow keys to move along W and the space bar to toggle the emitter.
+- **Desktop and mobile.** Drag to orbit, scroll or pinch to zoom, and select the crosshair to restore the home view. Use the sweep buttons to animate ΔW or 4D rotation continuously, or jump directly to `0°`, `45°`, and `90°`. With the viewport focused, use the left and right arrow keys to move along W, the space bar to toggle the emitter, and `Z` / `,` to swap Z ↔ W (except in Light room). Standard desktop gamepads are also supported (left stick orbits, right stick rotates in XW/YW, triggers move along W, A/B zoom, X swaps Z ↔ W, Y toggles the emitter, Back resets, and D-pad ←/→ switches scenes).
 - **WebXR.** Select **Enter VR**. Move the thumbstick horizontally to travel along W or vertically to rotate in 4D. The trigger toggles the emitter. The left grip changes the rotation plane and the right grip changes the scene.
 
 ## Offline renderer and demos

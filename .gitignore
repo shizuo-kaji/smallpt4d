@@ -10,3 +10,14 @@
 /cpp/output_R_*.png
 /sbs.mp4
 /cpp/sbs.mp4
+
+# Local research notes, agent worktrees, and OS metadata
+/research/
+/.claude/
+/.codex/
+/.serena/
+**/.codex_work/
+AGENTS.md
+agents.md
+HANDOFF.md
+desktop.ini

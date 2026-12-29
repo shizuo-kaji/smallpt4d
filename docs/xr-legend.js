@@ -22,8 +22,10 @@ export function createLegend(gl) {
     lastUpdate = frameTime;
     const w = (Math.round(state.w * 100) / 100).toFixed(2);
     const angle = Math.round(state.angle * 180 / Math.PI);
+    const eyeW = (Math.round((state.eyeW || 0) * 100) / 100).toFixed(2);
+    const frameTag = state.frame ? Array.from(state.frame, v => v.toFixed(2)).join(',') : '';
     const language = state.language || 'ja';
-    const key = [language, state.scene, w, state.plane, angle, state.lightOn].join(' ');
+    const key = [language, state.scene, w, eyeW, state.plane, angle, state.lightOn, frameTag].join(' ');
     if (key === previous) return;
     if (!canvas) {
       canvas = document.createElement('canvas');
@@ -46,7 +48,8 @@ export function createLegend(gl) {
     const signedW = (Number(w) > 0 ? '+' : '') + w.replace('-', '−');
     ctx.fillText(t('hudCamera', {w: signedW}), 26, 103, 404);
     ctx.fillStyle = '#9de0d8';
-    ctx.fillText(t('hudRotation', {plane: state.plane.toUpperCase(), angle}), 454, 103, 287);
+    const rotSuffix = state.frame ? ' SO(4)' : '';
+    ctx.fillText(t('hudRotation', {plane: state.plane.toUpperCase(), angle}) + rotSuffix, 454, 103, 287);
     ctx.fillStyle = '#383c51';
     ctx.fillRect(26, 123, 716, 2);
 

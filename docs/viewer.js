@@ -68,7 +68,7 @@ function controllerAxis(sources, component) {
 }
 
 export function createViewer(canvas, renderer, {
-  getState, onXRStatus, onXRSelect, onXRAxis, onXRRotate, onXRSqueeze, onError, onViewChange
+  getState, onXRStatus, onXRSelect, onXRAxis, onXRRotate, onXRSqueeze, onGamepad4D, onGamepadAction, onError, onViewChange
 }) {
   const { gl } = renderer;
   let yaw = 0, pitch = initialPitch, distance = initialDistance;
@@ -216,9 +216,11 @@ export function createViewer(canvas, renderer, {
     gl.bindFramebuffer(gl.FRAMEBUFFER, layer.framebuffer);
     for (const view of pose.views) {
       const viewport = layer.getViewport(view);
+      const eyeSign = view.eye === 'left' ? -1 : view.eye === 'right' ? 1 : 0;
+      const eyeW = eyeSign * (state.eyeW || 0);
       if (viewport) renderer.draw({
         viewport, projection: view.projectionMatrix,
-        transform: eyeTransform(view.transform.matrix, anchor, eye), state, immersive: true, frameTime: time
+        transform: eyeTransform(view.transform.matrix, anchor, eye), state, immersive: true, frameTime: time, eyeW
       });
     }
   }
@@ -228,6 +230,7 @@ export function createViewer(canvas, renderer, {
     session = referenceSpace = layer = anchor = null;
     lastTime = null;
     requestRender();
+    startPadLoop();
     if (!starting) detectXR();
   }
 
@@ -296,13 +299,63 @@ export function createViewer(canvas, renderer, {
       renderer.restore();
       contextLost = false;
       requestRender();
+      startPadLoop();
     } catch {
       onError('graphicsRestoreFailed');
     }
+  });
+  // On-demand desktop Gamepad polling (runs ONLY while a gamepad is connected and not in XR).
+  const gamepads = new Set();
+  const prevPadButtons = new Map();
+  let padRaf = 0, padLastTime = null;
+  function padDeadzone(v) {
+    if (!Number.isFinite(v)) return 0;
+    const n = clamp(v, -1, 1);
+    return Math.abs(n) <= 0.18 ? 0 : Math.sign(n) * (Math.abs(n) - 0.18) / 0.82;
+  }
+  function tickGamepad(now) {
+    padRaf = 0;
+    if (!gamepads.size || session || contextLost) { padLastTime = null; return; }
+    const dt = padLastTime === null ? 0 : clamp((now - padLastTime) / 1000, 0, 0.1);
+    padLastTime = now;
+    const list = navigator.getGamepads?.() || [];
+    for (const idx of gamepads) {
+      const pad = list[idx];
+      if (!pad || !pad.connected || pad.mapping !== 'standard') continue;
+      const pressed = pad.buttons.map(b => b.pressed);
+      const prev = prevPadButtons.get(idx) || [];
+      const down = i => Boolean(pressed[i]) && !prev[i];
+      const lx = padDeadzone(pad.axes[0] || 0), ly = padDeadzone(pad.axes[1] || 0);
+      const rx = padDeadzone(pad.axes[2] || 0), ry = padDeadzone(pad.axes[3] || 0);
+      if (lx || ly) orbit(-lx * dt * 1.3, ly * dt * 1.1);
+      if (rx || ry) onGamepad4D?.(rx, -ry, dt);
+      const lt = pad.buttons[6]?.value || 0, rt = pad.buttons[7]?.value || 0;
+      if (Math.abs(rt - lt) > 0.05) onXRAxis?.((rt - lt) * 0.9, dt);
+      if (pad.buttons[0]?.pressed) zoomBy(Math.exp(-dt * 0.9));
+      if (pad.buttons[1]?.pressed) zoomBy(Math.exp(dt * 0.9));
+      if (down(2)) onGamepadAction?.('swapZW');
+      if (down(3)) onXRSelect?.();
+      if (down(8)) onGamepadAction?.('reset');
+      if (down(14)) onGamepadAction?.('prevScene');
+      if (down(15)) onGamepadAction?.('nextScene');
+      prevPadButtons.set(idx, pressed);
+    }
+    if (gamepads.size && !session) padRaf = window.requestAnimationFrame(tickGamepad);
+  }
+  function startPadLoop() {
+    if (!padRaf && gamepads.size && !session) padRaf = window.requestAnimationFrame(tickGamepad);
+  }
+  window.addEventListener('gamepadconnected', event => {
+    gamepads.add(event.gamepad.index);
+    startPadLoop();
+  });
+  window.addEventListener('gamepaddisconnected', event => {
+    gamepads.delete(event.gamepad.index);
+    prevPadButtons.delete(event.gamepad.index);
   });
   onXRStatus('checking');
   navigator.xr?.addEventListener('devicechange', detectXR);
   detectXR();
   requestRender();
-  return { enterVR, resetView, zoomBy, requestRender, getTransform };
+  return { enterVR, resetView, zoomBy, requestRender, getTransform, startPadLoop };
 }

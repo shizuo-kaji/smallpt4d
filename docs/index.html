@@ -97,7 +97,14 @@
             <button type="button" class="chip-button" data-angle="0" data-i18n="resetAngle">0°</button>
             <button type="button" class="chip-button" data-angle="45" data-i18n="anglePreset45">45°</button>
             <button type="button" class="chip-button" data-angle="90" data-i18n="anglePreset90">90°</button>
+            <button type="button" class="chip-button" id="swap-zw" aria-pressed="false" data-i18n="swapZW">Z ↔ W</button>
+            <button type="button" class="chip-button" id="compose-so4" aria-pressed="false" data-i18n="composeSO4Off">SO(4) 合成</button>
           </div>
+          <details class="experimental-row" style="margin-top: 10px;">
+            <summary style="cursor: pointer; font-size: .78rem; color: #a8b0c8;" data-i18n="vrStereoExp">実験機能: VR 法線 W 視差</summary>
+            <div class="control-heading" style="margin-top: 8px;"><label for="eye-w" style="font-size: .76rem;" data-i18n="eyeWLabel">W-IPD (左右眼の法線オフセット)</label><output id="eye-w-value" for="eye-w">0.00</output></div>
+            <input type="range" id="eye-w" min="0" max="0.20" step="0.01" value="0">
+          </details>
         </section>
       </aside>
 
@@ -193,7 +200,8 @@
     <dl>
       <dt data-i18n="orbitZoom">視点を回す・拡大する</dt><dd data-i18n="orbitZoomHow">ドラッグ・ホイール／ピンチ</dd>
       <dt data-i18n="resetView">基準視点に戻す</dt><dd data-i18n="homeHow">映像内の照準ボタン</dd>
-      <dt data-i18n="keyboard">描画領域を選択中</dt><dd><span data-i18n="keyboardW">← → でカメラを W 方向へ移動</span><br><span data-i18n="keyboardLight">スペースで光源を点灯・消灯</span></dd>
+      <dt data-i18n="keyboard">描画領域を選択中</dt><dd><span data-i18n="keyboardW">← → でカメラを W 方向へ移動</span><br><span data-i18n="keyboardLight">スペースで光源を点灯・消灯</span><br><span data-i18n="keyboardSwap">Z / , で Z ↔ W を入れ替え（光の部屋を除く）</span></dd>
+      <dt data-i18n="gamepad">ゲームパッド</dt><dd data-i18n="gamepadHow">左スティック: 視点回転 / 右スティック: XW・YW 回転 / LT・RT: W 移動 / A・B: 拡大縮小 / X: Z↔W 入替 / Y: 光源 / Back: リセット / 十字 ← →: シーン切替</dd>
     </dl>
     <h3 data-i18n="xrControls">VR コントローラー</h3>
     <dl>
