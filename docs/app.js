@@ -119,13 +119,8 @@ function syncAnimLoop() {
 
 function stopSweep() {
   sweepMode = null;
-  sweepLastTimeReset();
   updateSweepButtons();
   syncAnimLoop();
-}
-
-function sweepLastTimeReset() {
-  if (!state.playing || !isAnimatedScene(state.scene)) animLastTime = null;
 }
 
 function tickAnim(now) {
@@ -158,7 +153,11 @@ function tickAnim(now) {
     drawSlice();
     viewer?.requestRender();
   }
-  syncAnimLoop();
+  if (needsAnimLoop()) {
+    if (!animRaf) animRaf = window.requestAnimationFrame(tickAnim);
+  } else {
+    animLastTime = null;
+  }
 }
 
 function toggleSweep(mode) {

@@ -22,7 +22,7 @@ function dynamicBall(name, point, radius, material, color, emission = [0, 0, 0],
 }
 
 function buildOrbitDynamic(time = 0) {
-  const theta = time * 0.65 + Math.PI / 2;
+  const theta = time * 0.85 + Math.PI / 2;
   const theta2 = theta + Math.PI / 2;
   const orbitPoint = t => [
     0.14 * Math.sin(2 * t),
@@ -39,7 +39,7 @@ function buildOrbitDynamic(time = 0) {
 function buildCliffordDynamic(time = 0) {
   // True isoclinic rotation on the equal-radius Clifford torus S¹(r) × S¹(r) ⊂ S³(√2·r).
   const r = 1.38;
-  const omega = 0.55;
+  const omega = 0.75;
   const beads = [];
   for (let k = 0; k < 8; k++) {
     const a = (2 * Math.PI * k) / 8;

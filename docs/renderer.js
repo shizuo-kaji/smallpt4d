@@ -39,7 +39,7 @@ const float FAR = 10000.;
 const float EPS = .00015;
 const float TAU = 6.28318530718;
 
-struct Hit { float t; vec4 center; vec3 albedo; vec3 emission; int material; };
+struct Hit { float t; vec4 center; float radius; vec3 albedo; vec3 emission; int material; };
 struct Path { vec4 ro; vec4 rd; vec3 weight; int depth; };
 
 void testBall(inout Hit h, vec4 ro, vec4 rd, vec4 center, float radius,
@@ -55,13 +55,78 @@ void testBall(inout Hit h, vec4 ro, vec4 rd, vec4 center, float radius,
     if (material != 2) return;
     t = b + root;
   }
-  if (t > EPS && t < h.t) h = Hit(t,center,albedo,emission,material);
+  if (t > EPS && t < h.t) h = Hit(t,center,radius,albedo,emission,material);
 }
 
 Hit nearest(vec4 ro, vec4 rd) {
-  Hit h = Hit(FAR, vec4(0.), vec3(0.), vec3(0.), 0);
+  Hit h = Hit(FAR, vec4(0.), 0., vec3(0.), vec3(0.), 0);
   ${sceneSource(objects)}
   return h;
+}
+
+vec4 toBaselineLocal(vec4 v) {
+  const float c = .9510565163, s = .3090169944;
+  return vec4(v.xy, c*v.z + s*v.w, -s*v.z + c*v.w);
+}
+
+float gridLine(vec2 coord, float spacing, float halfWidth) {
+  vec2 g = abs(fract(coord / spacing - .5) - .5) * spacing;
+  float d = min(g.x, g.y);
+  return 1. - smoothstep(halfWidth, halfWidth + .035, d);
+}
+
+vec3 shadeEmitter(vec3 em, vec4 n, vec4 rd, float radius) {
+  if (radius > 10. || max(em.r, max(em.g, em.b)) <= 0.) return em;
+  float mu = clamp(abs(dot(n, rd)), .0001, 1.);
+  vec4 ln = toBaselineLocal(n);
+  float maxC = max(.001, max(em.r, max(em.g, em.b)));
+  vec3 deepHue = em * (em / maxC);
+  float core = pow(mu, .62);
+  vec3 col = mix(deepHue * .34, em, core);
+  float lat = .5 + .5 * cos(ln.y * 18.849556);
+  float wBand = .5 + .5 * cos(ln.w * 12.566371);
+  float bandMask = mix(.80 + .12 * lat + .10 * wBand, 1., smoothstep(.90, .995, mu));
+  return col * bandMask;
+}
+
+// Crisp architectural grid on giant wall/floor spheres (radius > 10).
+// Also adds a subtle cool (-W) to warm (+W) shift so off-slice reflections
+// reveal 4D depth instinctively.
+float wallGridFactor(vec4 hitPos, vec4 n, out vec3 wTint) {
+  vec4 lp = toBaselineLocal(hitPos);
+  vec4 ln = toBaselineLocal(n);
+  vec3 a = abs(ln.xyz);
+  vec2 uv = lp.xz;
+  if (a.x > a.y && a.x > a.z) uv = lp.zy;
+  else if (a.z > a.y) uv = lp.xy;
+  if (abs(ln.w) > max(a.x, max(a.y, a.z))) uv = lp.xy;
+  float dist2 = dot(uv, uv);
+  float fade = exp(-dist2 * .018);
+  float major = gridLine(uv, 1.0, .016);
+  float minor = gridLine(uv, .5, .008) * .35;
+  wTint = mix(vec3(.78, .92, 1.08), vec3(1.12, .90, .76), smoothstep(-2.0, 2.0, lp.w));
+  return mix(1., .84 + .26 * max(major, minor), fade);
+}
+
+// Studio clay + rim shading for non-emissive spheres when uBounces == 0,
+// so "slice-only" views show solid 3D spheres instead of flat black discs.
+// Independent of uLightOn so transport.html on/off checks stay exact.
+vec3 slicePreviewShade(vec4 hitPos, vec4 n, vec4 nl, vec4 rd, vec3 albedo, int material, float radius) {
+  float mu = clamp(-dot(nl, rd), 0., 1.);
+  float mr = 1. - mu;
+  float rim = mr * mr * mr;
+  if (radius > 10.) {
+    vec3 wTint;
+    float g = wallGridFactor(hitPos, n, wTint);
+    return albedo * wTint * g * (.08 + .08 * mu);
+  }
+  vec4 keyDir = normalize(vec4(-.45, .72, .52, .10));
+  vec4 ln = toBaselineLocal(n);
+  float diff = clamp(dot(nl, keyDir), 0., 1.);
+  float bands = .86 + .14 * (.5 + .5 * cos(ln.y * 12.566371));
+  float wRing = smoothstep(.88, .98, abs(cos(ln.w * 6.283185))) * .09;
+  vec3 tint = material == 2 ? mix(vec3(.24, .56, .62), albedo, .35) : max(albedo, vec3(.18));
+  return tint * bands * (.05 + .22 * diff + .18 * rim) + vec3(.35, .42, .58) * (rim * .22 + wRing * (material == 2 ? .6 : .35));
 }
 
 float hash(vec2 p) {
@@ -98,6 +163,10 @@ vec3 environment(vec4 worldDir) {
   float q = (d.y+.06)*4.5;
   float horizonRim = exp(-q*q) * (.28 + .72 * smoothstep(-.98,-.25,d.z));
   radiance += horizonRim * vec3(.032,.042,.072);
+  // Subtle warm (+W) and cool (-W) specular studio arcs for crisp metallic depth.
+  float wPosArc = exp(-abs(d.w - .58) * 5.2) * smoothstep(-.2, .65, d.y + .35 * d.x);
+  float wNegArc = exp(-abs(d.w + .58) * 5.2) * smoothstep(-.2, .65, d.y - .35 * d.x);
+  radiance += wPosArc * vec3(.48, .28, .12) + wNegArc * vec3(.10, .36, .48);
   if (d.z < -.62) {
     vec2 p = (d.xy+.35*d.w)/(-d.z)*43.;
     vec2 cell = floor(p);
@@ -135,13 +204,50 @@ vec3 radiance(vec4 ro, vec4 rd, inout vec2 rng, out float primaryDistance) {
       Hit h = nearest(p.ro,p.rd);
       if (p.depth==0) primaryDistance = h.t;
       if (h.t==FAR) { sum += p.weight*environment(p.rd); break; }
-      sum += p.weight*h.emission;
-      if (p.depth>=uBounces || max(h.albedo.r,max(h.albedo.g,h.albedo.b))==0.) break;
-      p.ro += h.t*p.rd;
-      vec4 n = normalize(p.ro-h.center);
+      vec4 hitPos = p.ro + h.t*p.rd;
+      vec4 n = normalize(hitPos-h.center);
       bool entering = dot(n,p.rd)<0.;
       vec4 nl = entering ? n : -n;
-      p.weight *= h.albedo;
+      bool hasEmission = max(h.emission.r, max(h.emission.g, h.emission.b)) > 0.;
+      vec3 emitted = h.emission;
+      if (hasEmission) {
+        if (h.radius > 10.) {
+          vec3 wTint;
+          emitted *= wallGridFactor(hitPos, n, wTint);
+        } else {
+          emitted = shadeEmitter(h.emission, n, p.rd, h.radius);
+        }
+      }
+      sum += p.weight * emitted;
+      bool hasAlbedo = max(h.albedo.r, max(h.albedo.g, h.albedo.b)) > 0.;
+      if (p.depth==0 && uBounces==0 && !hasEmission && hasAlbedo) {
+        sum += slicePreviewShade(hitPos, n, nl, p.rd, h.albedo, h.material, h.radius);
+        break;
+      }
+      if (p.depth>=uBounces || !hasAlbedo) break;
+      p.ro = hitPos;
+      vec3 surfaceAlbedo = h.albedo;
+      if (h.radius > 10.) {
+        vec3 wTint;
+        float g = wallGridFactor(hitPos, n, wTint);
+        surfaceAlbedo *= g;
+        if (h.material == 1) {
+          surfaceAlbedo *= mix(vec3(1.), wTint, .45);
+          float lineGlow = clamp((g - .92) * 3.5, 0., 1.);
+          sum += p.weight * wTint * (lineGlow * .028);
+        }
+      } else if (h.material == 1) {
+        float mu = clamp(-dot(nl, p.rd), 0., 1.);
+        float mr = 1. - mu;
+        float mr2 = mr * mr;
+        float rim = mr2 * mr2;
+        // uLightOn-independent grazing sheen gives every mirror sphere a crisp 3D rim.
+        sum += p.weight * h.albedo * (rim * .09);
+      } else if (h.material == 0) {
+        vec4 ln = toBaselineLocal(n);
+        surfaceAlbedo *= .84 + .16 * (.5 + .5 * cos(ln.y * 12.566371));
+      }
+      p.weight *= surfaceAlbedo;
       p.depth++;
       if (h.material==0) {
         p.rd = hemisphere(nl,rng);
